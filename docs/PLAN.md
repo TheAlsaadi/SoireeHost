@@ -236,6 +236,14 @@ App runner (after 1.0, ADR-0017, accepted by the owner 28 Nov 2026):
 - **S-92** An app is reachable only on loopback: a firewall rule blocks inbound traffic to its service; the supervisor checks the app's listeners from Windows' own tables and stops an app that listens on any other address; a site bound to an app forwards only while that app's process holds the port. Outbound traffic beyond loopback is blocked unless allowed for that app in setup, and Settings lists every app allowed out.
 - **S-93** App secret values are DPAPI-encrypted under the supervisor's account, write-only from the panel, and delivered only to that app's own environment at start, never on a command line. The app's output is captured with line and size caps and rotation, scrubbed of exact secret values, rendered as text, and never passed through MCP except as counts. Uninstall stops every app and removes its service, rules and program copy; data, logs and secrets go with `--purge`.
 
+Tray notifications (after 1.0, ADR-0014, accepted by the owner 28 Nov 2026):
+
+- **S-94** Notices are read-only, closed-set data. `notice.list` is `Read` and changes nothing; a notice holds only a kind, a state, times, a site id and counts, never a secret, a masked value or text from outside.
+- **S-95** A notification is safe to show on a locked screen. Its text comes from the catalogue plus, only if the user turned it on, the user's own site name rendered as text. It never holds paths, hostnames, addresses, links, user agents, rule messages, worker detail, the content of an approval request or secrets.
+- **S-96** A notification never performs or approves anything. It has no buttons or inputs; a click only opens the control panel at a screen from a closed set. No URI scheme is registered and no command line can be started through a notification.
+- **S-97** Notifications add no port, outbound connection, push service, remote content, child process or elevated code path beyond setup writing the app's identity. Only elevated setup writes that identity.
+- **S-98** The number of notifications is bounded whatever visitors or hosted apps do: notices are held in a bounded list, conditions are debounced and deduplicated, and toasts are capped. A scheduled Doctor run is read-only and fixes nothing.
+
 ### 5.5 Secrets, config and privacy
 
 - **S-40** Secrets are encrypted with DPAPI under the service account. They never appear in config, logs, crash output or backups.
