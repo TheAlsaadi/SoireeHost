@@ -58,7 +58,7 @@ ADR-0010 says no setup command takes a path. The app runner needs one narrow exc
 
 - **The panel's Add app window is a form, not a choice.** It runs unelevated, as the owner, and collects: a name, the source folder, the runtime program (for example `C:\Program Files\nodejs\node.exe`), its arguments, the port the app listens on, non-secret environment variables, the names of secret variables, whether the app may call out to the internet, and its limits. It sends **nothing** to the supervisor. There is no control, pipe or MCP method for any of it.
 - **The form becomes one argument to `setup app-add`:** a JSON description, base64url-encoded so that quoting cannot split it, at most 16 KB. The panel raises the Windows prompt for the installed binary with `setup app-add --description <text>`. Nothing else is accepted on that command line.
-- **Setup treats the description as hostile input.** It decodes strictly (unknown fields refused, one value per key, sizes capped) and validates it with pure code that can be fuzzed (`FuzzAppDescription`), as `internal/config` does for settings.
+- **Setup treats the description as hostile input.** It decodes strictly (unknown fields refused, one value per key, sizes capped) and validates it with pure code that can be fuzzed (a new fuzz target), as `internal/config` does for settings.
 - **Setup shows its own confirmation**, in a plain Windows message box from the elevated process, before it changes anything:
 
   > Add the app "blog-api"?
@@ -274,7 +274,7 @@ Added to plan section 5.4 when the owner accepted them (owner decision 12, 28 No
 
 Unit (everywhere):
 
-- The description decoder: strict decoding, size caps, every field's validation, the shell and loader lists, port collisions; a fuzz target `FuzzAppDescription` added to `build/fuzz.ps1` and the long fuzz workflow.
+- The description decoder: strict decoding, size caps, every field's validation, the shell and loader lists, port collisions; a new fuzz target for it added to `build/fuzz.ps1` and the long fuzz workflow.
 - The copy planner against a test tree with a junction, a symbolic link, a file with two hard links, a tree over each cap, and a source folder S-11 refuses: each is refused before anything is copied (junctions from `testutil`).
 - The pin check: a changed byte, a missing file, an extra file, a runtime with a different hash, a signed runtime with a new hash from the same publisher (accepted) and from another publisher (refused).
 - The restart and crash-loop state machine; the backoff reset.
