@@ -1,6 +1,6 @@
 # ADR-0017: App runner, a pinned program under its own locked-down account
 
-**Status:** Proposed (design only, built after 1.0.0, the seventh item on the roadmap after 1.0)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built last, after 1.0.0, the seventh item on the roadmap after 1.0)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -262,7 +262,7 @@ Added to ADR-0012's table, in a new group "Apps", one row per app. All read-only
 
 ### 8. Security requirements
 
-Proposed for plan section 5.4, to be added when the owner accepts them (owner decision 12). They use S-89 to S-93, the numbers given for this feature; the other post-1.0 records take the numbers before them.
+Added to plan section 5.4 when the owner accepted them (owner decision 12, 28 Nov 2026). They use S-89 to S-93, the numbers given for this feature; the other post-1.0 records take the numbers before them.
 
 - **S-89** The program an app runs, its arguments, its code, its port, its non-secret environment variables, the names of its secret variables, its internet access and its limits are chosen only by the elevated setup role, after setup shows them in its own confirmation and the user accepts. No control, pipe or MCP method takes a program, an argument, a path or an environment variable name; the panel and MCP name an app only by its id. The loader variables (`NODE_OPTIONS`, `PYTHONPATH` and the list in ADR-0017) are refused by every route.
 - **S-90** An app's code is copied by setup into a folder only SYSTEM and Administrators can write, without following links or reading files that have more than one link, and pinned by a hash manifest; its runtime must sit in a folder chain no ordinary user can write and is pinned by publisher signature or hash. Before every start the pins are checked; on any mismatch the app does not start and status says so. Only `setup app-update` accepts changed code.
@@ -356,9 +356,9 @@ Acceptance checks for the feature:
 - The listener and port owner checks poll, so a misbehaving app can listen beyond loopback for a few seconds before it is stopped; the firewall rule covers that window for inbound traffic.
 - Revisit: AppContainer hardening; more runtimes than Node and Python; an app that needs a LAN target (S-10's opt-in) rather than loopback.
 
-## Owner decisions (pending)
+## Owner decisions (28 Nov 2026)
 
-Each has a recommended option. Nothing is built until the owner answers.
+The owner accepted all thirteen recommendations ("Accept all (Recommended)", 28 Nov 2026):
 
 1. **How the program choice reaches setup.** Recommended: the panel's Add app form passes a description to `setup app-add`, and setup shows its own confirmation box naming exactly what will run, which the owner must accept. Alternatives: an elevated terminal only; a file dialog in elevated setup (not recommended).
 2. **Where the code runs from.** Recommended: copied into `Program Files` and pinned; the owner's later code changes go through "Update code" with the Windows prompt. Alternative: run in place from the owner's folder (not recommended: any program running as the owner could change what is published).
@@ -376,7 +376,7 @@ Each has a recommended option. Nothing is built until the owner answers.
 
 ## Action items (at build time, after 1.0.0 and after the other post-1.0 items)
 
-1. [ ] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md`.
+1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
 2. [ ] Measure: the firewall service condition with child processes, the virtual account's profile, the pin check time for a real `node_modules`, the copy caps, the job memory and CPU limits, the listener check interval, the loader list per runtime.
 3. [ ] `internal/setup` (the three commands, the description, the safe copy, the confirmation box), `internal/apphost` (the new role), `internal/winsec` (job memory and CPU limits, the new folder descriptors), `internal/supervisor` (app records, service control, listener and port owner checks, crash loops, the new methods), `internal/ipc` (types with redaction), `internal/worker` (the app target kind and the 502 hold), `internal/gui` and the frontend (Add app form, app screen, catalogue keys), with the tests above.
 4. [ ] Doctor's app checks (section 7) and MCP's app tools (section 6).
