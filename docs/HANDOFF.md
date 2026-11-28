@@ -234,6 +234,7 @@ The first two "After publishing" items cannot hold for a candidate: `releases/la
   - 41: UPD-1.
 - 42: the `TestOutboundTraffic` rate-limit fix (test and CI only), with auto-merge on.
 - Pull request 40, branch `claude/winsec-medium-fixes-323c28`: fixes SE-02, SE-04, SE-06, SE-08 and SE-09 (`docs/HISTORY.md`, Phase 7). It is a draft titled "[after rc.1]", without auto-merge, on purpose: rc.1 must be the exact build in the soak (main 03f57bb). **Merge it after `v1.0.0-rc.1` is tagged**: mark it ready, check that CI is green on the then-current main (rebase if needed), and merge. Its CI was green when it was opened.
+- `claude/audit-medium-fixes-e66f53`: the SE-13 and SE-15 fixes (audit anchor, typed audit API), a **draft** pull request titled "[after rc.1]" with no auto-merge. Merge it only after `v1.0.0-rc.1` is tagged, so the candidate stays the soaked build. The owner also decides on the ADR-0006 *Audit anchor* section (Proposed; implemented option 1, alternatives listed there).
 
 ## Decisions waiting for the owner
 
@@ -252,6 +253,7 @@ Fix each of these before `1.0.0`, or have the owner accept it for 1.0. The full 
 Fix each of the rest before `1.0.0`, or have the owner accept it for 1.0:
 
   - Still open: SE-13, SE-15, GOE-1, GOE-5, GOE-13, GOE-17, GOE-20. SE-02, SE-04, SE-06, SE-08 and SE-09 are fixed in pull request 40, held until rc.1 is tagged (the owner chose on 28 Nov 2026 to fix the seven code findings before 1.0.0, after rc.1).
+  - Still open: SE-02, SE-04, SE-06, SE-08, SE-09, GOE-1, GOE-5, GOE-13, GOE-17, GOE-20. (SE-13 and SE-15: fixed on the draft branch `claude/audit-medium-fixes-e66f53`, to merge after rc.1.)
 - Low sharp-edges findings: SE7-3 to SE7-9 and S12V-1 to S12V-5.
 - Code review leftovers:
   - CR-4: rollback exposure sentences do not name the site.
