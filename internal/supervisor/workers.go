@@ -71,8 +71,10 @@ type workerMgr struct {
 	lastErr  string
 	lastDet  string // the worker's cleaned detail for lastErr (DR-6)
 	restarts int
-	pending  map[uint64]chan reply
-	nextLoad uint64
+	// restartTimes are the latest restarts, newest last, for Doctor
+	restartTimes []time.Time
+	pending      map[uint64]chan reply
+	nextLoad     uint64
 }
 
 // reply is a worker's answer to a load or a scan: its message, or why there
@@ -109,6 +111,23 @@ func (w *workerMgr) setProblem(lastErr string, detail ...string) {
 	if len(detail) > 0 {
 		w.lastDet = detail[0]
 	}
+}
+
+// maxRestartTimes is how many restart times a worker keeps: enough to tell
+// more than doctorRestartsPerHour.
+const maxRestartTimes = 16
+
+// restartsSince counts the restarts after t, up to maxRestartTimes.
+func (w *workerMgr) restartsSince(t time.Time) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n := 0
+	for _, at := range w.restartTimes {
+		if at.After(t) {
+			n++
+		}
+	}
+	return n
 }
 
 func (w *workerMgr) status() ipc.WorkerStatus {
@@ -158,6 +177,10 @@ func (w *workerMgr) run(ctx context.Context, ln net.Listener) {
 		w.mu.Lock()
 		w.restarts++
 		n := w.restarts
+		w.restartTimes = append(w.restartTimes, time.Now())
+		if len(w.restartTimes) > maxRestartTimes {
+			w.restartTimes = w.restartTimes[1:]
+		}
 		w.mu.Unlock()
 		// Restarts go to the audit log (the supervisor cannot write the
 		// worker's own log folder). The worker's reason is left out: it is

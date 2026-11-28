@@ -1,7 +1,9 @@
 package supervisor
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/windows"
@@ -91,24 +93,34 @@ func checkProgram(exe string) error {
 // Readers are not checked, so the control pipe's readers do not matter here.
 func checkFolders(p Paths, id Identity) error {
 	for _, f := range p.Folders(id, nil) {
-		name, err := windows.UTF16PtrFromString(f.Path)
-		if err != nil {
-			return err
-		}
-		attrs, err := windows.GetFileAttributes(name)
-		if err != nil {
-			return fmt.Errorf("refusing to run: %s: %w (run setup again)", f.Path, err)
-		}
-		if attrs&windows.FILE_ATTRIBUTE_DIRECTORY == 0 || attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-			return fmt.Errorf("refusing to run: %s is not a plain folder (a file, link or junction)", f.Path)
-		}
-		owners := []string{winsec.SIDSystem, winsec.SIDAdministrators, string(id.Supervisor)}
-		if f.Owner == winsec.SIDSystem {
-			owners = []string{winsec.SIDSystem, string(id.Supervisor)}
-		}
-		if err := winsec.CheckOwnerAndWriters(f.Path, owners, f.Writers); err != nil {
+		if err := checkFolder(f, id); err != nil {
 			return fmt.Errorf("refusing to run: %w", err)
 		}
 	}
 	return nil
+}
+
+// checkFolder is the start check of one folder, which Doctor's fs.acl runs
+// again (ADR-0012). It only reads. A missing folder's error wraps
+// os.ErrNotExist.
+func checkFolder(f Folder, id Identity) error {
+	name, err := windows.UTF16PtrFromString(f.Path)
+	if err != nil {
+		return err
+	}
+	attrs, err := windows.GetFileAttributes(name)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+		return fmt.Errorf("%s: %w (run setup again)", f.Path, os.ErrNotExist)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w (run setup again)", f.Path, err)
+	}
+	if attrs&windows.FILE_ATTRIBUTE_DIRECTORY == 0 || attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return fmt.Errorf("%s is not a plain folder (a file, link or junction)", f.Path)
+	}
+	owners := []string{winsec.SIDSystem, winsec.SIDAdministrators, string(id.Supervisor)}
+	if f.Owner == winsec.SIDSystem {
+		owners = []string{winsec.SIDSystem, string(id.Supervisor)}
+	}
+	return winsec.CheckOwnerAndWriters(f.Path, owners, f.Writers)
 }
