@@ -200,6 +200,12 @@ If part of S-21 cannot be made to work with Caddy or cloudflared, keep everythin
 - **S-35** Secrets are write-only from the control panel. It can set or replace a token and see when it was set, never read it back.
 - **S-36** The audit log is append-only and each entry carries the hash of the previous one.
 
+Doctor (after 1.0, ADR-0012, accepted by the owner 28 Nov 2026). These take the numbers after S-75 because S-37 to S-39 are proposed for the MCP server (ADR-0011):
+
+- **S-76** Doctor's checks are read-only. `doctor.run` changes nothing, writes no file, opens no connection beyond loopback checks of the user's own configured ports, starts no process, and needs no rights beyond those of the role running it. No Doctor check runs elevated.
+- **S-77** Every Doctor fix is an existing control call or the existing Repair, chosen one at a time by the user. It shows what it will do before it runs, takes the normal S-32 confirmation when it weakens, and writes the normal audit entry. Doctor offers no fix that weakens a protection, and no "fix all".
+- **S-78** Doctor results are closed-set codes with bounded parameters. They never contain a secret, a masked value, a pipe name or strangers' log text, and the control panel renders every parameter as text.
+
 ### 5.5 Secrets, config and privacy
 
 - **S-40** Secrets are encrypted with DPAPI under the service account. They never appear in config, logs, crash output or backups.

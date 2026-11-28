@@ -145,6 +145,8 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - no AI assistant; Doctor uses fixed checks;
   - game server hosting set aside: the free relay was too slow for players in the same town, and port forwarding conflicts with S-02 and S-03.
 - Owner decision of 21 Nov 2026: an MCP server for the user's own AI app becomes the second item, right after Doctor. Design proposed in ADR-0011: stdio only, its own pipe with an allow-list the supervisor enforces, off by default, and an AI that can only ask for exposing or weakening changes, which the user approves in the control panel. Security requirements S-37 to S-39 proposed.
+- 28 Nov 2026: design for Doctor, the first item after 1.0, proposed in ADR-0012: fixed checks run by the supervisor through one read-only method, `doctor.run`, plus a check in the control panel for when the supervisor is down. Fixes are existing control calls or Repair, each confirmed as usual (S-32) and audited; no weakening fix, no "fix all", no new elevated surface or outbound connection. Security requirements S-76 to S-78 proposed. Seven owner decisions listed in the ADR; built only after 1.0.0.
+- 28 Nov 2026: the owner accepted all seven Doctor recommendations ("Accept all (Recommended)"): on demand only; fix buttons only for changes that lower exposure or restore a protection; never a weakening fix; nothing in the tray yet; its own Doctor screen between Security and Backups; no shareable report in the first version; S-76 to S-78 added to plan section 5.4 and to `docs/SECURITY_CHECKLIST.md` as planned. ADR-0012 is Accepted; Doctor is built after 1.0.0.
 
 ## Before Phase 7 (21 Nov 2026)
 
