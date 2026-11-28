@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import VisibleText from "../components/VisibleText.svelte";
@@ -17,7 +18,9 @@
   // the same object for as long as it is listed, and its id stays put when
   // newer requests arrive above it.
   let entries = $state.raw<ipc.AccessEntry[]>([]);
-  let siteFilter = $state("");
+  // initialSite: the site to filter on, when another screen sent the user here
+  let { initialSite = "" }: { initialSite?: string } = $props();
+  let siteFilter = $state(untrack(() => initialSite));
   let classFilter = $state("");
   let timeFilter = $state("1h");
   let search = $state("");

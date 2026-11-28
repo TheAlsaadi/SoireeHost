@@ -238,9 +238,67 @@ The owner accepted all seven recommendations ("Accept all (Recommended)", 28 Nov
 ## Action items (at build time, after 1.0.0)
 
 1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
-2. [ ] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here.
-3. [ ] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md`.
-4. [ ] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above.
-5. [ ] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`).
+2. [x] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here (see "Build-time notes").
+3. [x] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md` (the registry rule store; no dependency).
+4. [x] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above (draft pull request 56).
+5. [x] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`). Approved by the owner on 29 Nov 2026 ("Approve the screen").
 6. [ ] Rows for S-76 to S-78 in `docs/SECURITY_CHECKLIST.md`; `docs/USER_GUIDE.md` gets a Doctor section.
-7. [ ] `code-review` at `high` and `security-review` before merging; ships as an ordinary signed update.
+7. [x] `code-review` at `high` and `security-review` before merging (29 Nov 2026, see "Reviews before merging"); ships as an ordinary signed update.
+
+## Build-time notes (28 Nov 2026, draft pull request 56)
+
+Built before 1.0.0 as a held draft on the branch of pull request 45, at the owner's request; it merges only after 1.0.0 is released.
+
+### Thresholds
+
+The owner's PC was busy with the 72-hour soak, so only the run time could be measured; the others are conservative starting values, to be tuned from the VM check and real use.
+
+| Threshold | Value | Why |
+| --- | --- | --- |
+| Whole run | 10 s | Measured: a full run against a test supervisor with one live static site takes about 5 ms (`TestDoctorRunFindsPlantedEnv`). The limit is far above that; it bounds a slow disk or a large exposure re-scan. |
+| Each check | 3 s | The exposure re-scan instead gets what is left of the run. Sites are re-scanned one after another; a site the run has no time for is "Could not check" (timeout). |
+| One caller | one new run every 5 s | A call sooner gets the last result. A call while a run is going waits for it and gets its result. The panel waits out the gap before it re-runs a group after a fix. |
+| Worker restarts | more than 3 in the last hour | The back-off doubles from 1 s to 1 minute, so a worker that keeps failing restarts far more often than this; a single crash and recovery does not count. The last 16 restart times are kept. |
+| Tunnel without a connection | 5 minutes | cloudflared reconnects within seconds normally; the check judges only the token tunnel. |
+| Firewall blocking the site's own traffic | one rule, at least 20 blocked requests from at least 5 different addresses, and at least 25% of the site's requests, in the last 24 hours | Reads at most 4 pages (2,000 events) of the firewall log and of the access log through their existing readers. A rule hit from one address is an attacker, not the site's visitors. |
+| Free disk space | 1 GB | Logs are capped (S-18); below 1 GB the cause is elsewhere on the drive. |
+| No update check | 3 days while the daily check is on | |
+
+### Choices made at build time
+
+- **`fw.block_rules` reads the firewall's local rule store in the registry** (`HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`). Users may read it (`KR` for `BUILTIN\Users`, measured on Windows 11 on 28 Nov 2026). There is no child process and no new dependency. A rule passes only if it is enabled, inbound and Block. It must carry no field that narrows it (a port, an address, a protocol, a service), cover every profile, and name the installed program; `%VAR%` in the path is expanded. A parser for the rule strings has a fuzz target (`FuzzParseFirewallRule`). If the supervisor's account cannot read the key, the result is "Could not check".
+- **`svc.identity` runs in the control panel, not in the supervisor** (section 4 placed it in the supervisor). The worker services' descriptor (`WorkerServiceSDDL`, S-20) gives the supervisor start, stop and query-status only, so it cannot read their configuration or descriptor. Interactive users have query-config and read-control on all three services, so the panel can read them as the signed-in user, without elevation (`internal/svccheck`). Giving the supervisor these rights would mean changing an S-20 descriptor, so it was not done. The comparison has no safety decision in it: it only reports, and Repair is the fix.
+- **`site.exposure` has a Note besides the Problem.** Served files that look like secrets are a Problem, with "Stop serving" as the fix. Risky files that the path rules never serve, such as `.env`, are a Note ("held"): the site's own screen already lists them as a warning. Results carry a count, never the file names.
+- **The fix-list test.** `site.put`, `site.set_enabled` and `update.set_check` are `Weakening` in the policy table, because some of their calls weaken. Doctor calls each only in the direction that restores a protection, so the test checks the fix calls themselves. Called with the fix's own parameters and no token, each goes through without `confirmation_required` and writes its audit entry. A second check fails if the fix list gains a method other than the six of owner decision 2.
+- **The rail icon** is the existing magnifier ("search") from the Fluent set already in the panel, until the owner approves the static screen and an icon of its own (action item 5).
+- **`sys.outbound`** is always OK ("listed"); the panel points to the connections list in Settings instead of copying it.
+
+### After the differential review (28 Nov 2026)
+
+`differential-review` found 11 points, none high; all are fixed in the draft:
+
+- The panel checks that the service answers before it starts `doctor.run`. Before, a long run on the same connection could make the panel report "not answering" and offer Repair.
+- `fw.block_rules` also reads whether Windows Firewall is on in each profile, and whether Group Policy makes it ignore local rules (`EnableFirewall`, `AllowLocalPolicyMerge`). If either is true, the result is a Problem ("firewall_off") with no button. Inbound block rules win over allow rules in Windows Firewall, so an allow rule cannot override them.
+- A panic in a run clears it, so later calls are not left waiting. One caller's gap counts from the end of its run.
+- The result cap fits the worst case: 256 sites with every per-site result. That result fits in one frame (`TestDoctorWorstCaseFitsAFrame`), and the checks that are not per site are never cut.
+- `site.health` uses `Lstat` and does not follow a link at the site root, so a link to a network share cannot make Doctor connect anywhere.
+- "Turn on blocking" reads the settings as saved right before the call, so a stale copy cannot change the site's other fields.
+- `svc.identity` also checks the supervisor's own descriptor: only SYSTEM and Administrators may change the service.
+- A LAN proxy target has its own reason, "lan_target". The fix list can no longer be changed from outside `internal/ipc`.
+- The deviation in the fix-list test is recorded above. A frontend test now checks the parameters each fix sends.
+
+### Not done yet
+
+- The owner's approval of the static screen: given 29 Nov 2026 (action item 5).
+- The installed-system tests (tag `e2e`) and the no-outbound capture in the CI isolation job. The unit tests check that only loopback addresses are dialled.
+
+### Reviews before merging (29 Nov 2026)
+
+`code-review` at `high` found four points, all fixed on the branch:
+
+- "Open site" and "Open Activity" now open on the result's own site. Before this fix, the panel's `go` dropped the site id, so they opened on the first site (`Activity.test.ts`). Security's "Open site" button gains the same fix.
+- `svc.identity` fails a callback or object ACE that grants change rights on the supervisor service. Before this fix, it skipped every ACE type except a plain allow (`TestCompare`).
+- `prot.own_traffic` stays quiet for a site with no hostname or quick-share link. Before this fix, it had no requests to compare the blocks with and treated them as 100% of the site's traffic (`TestDoctorOwnTraffic`).
+- The own-traffic paging is strict at page edges. That can only lower the counts; this is now recorded in the code.
+
+`security-review` found nothing at Medium or above. All eight points checked (read-only, the limits, S-32 on every weakening call, no weakening fix, text rendering, no new elevated surface, no new outbound connection, and the S-76 to S-78 tests) were found to hold. The points it rejected are listed in pull request 56.

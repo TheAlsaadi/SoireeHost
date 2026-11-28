@@ -93,6 +93,9 @@ var policies = map[string]policy{
 	ipc.MethodUpdateSetCheck: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.UpdateSetCheckParams) (any, *ipc.Error) {
 		return s.updateSetCheck(c, p)
 	})},
+	ipc.MethodDoctorRun: {kind: kindRead, handle: func(s *Supervisor, ctx context.Context, c winsec.Caller, _ any) (any, *ipc.Error) {
+		return s.doctor(ctx, c)
+	}},
 	ipc.MethodAccessList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AccessListParams) (any, *ipc.Error) {
 		return s.accessList(p)
 	})},

@@ -46,6 +46,8 @@ export interface Api {
   runSetup(action: SetupAction): Promise<gui.SetupResult>;
   openInstalled(): Promise<void>;
   closeSetup(): Promise<void>;
+  doctorRun(): Promise<ipc.DoctorResult>;
+  doctorLocal(): Promise<ipc.DoctorCheck[]>;
 }
 
 /** The setup actions the control panel may start; the closed set of internal/gui. */
@@ -111,5 +113,7 @@ export async function bindingsApi(): Promise<Api> {
     runSetup: (a) => Setup.Run(a),
     openInstalled: () => Setup.OpenInstalled(),
     closeSetup: () => Setup.Close(),
+    doctorRun: () => Control.DoctorRun(),
+    doctorLocal: () => Control.DoctorLocal(),
   };
 }
