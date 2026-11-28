@@ -226,6 +226,14 @@ Doctor (after 1.0, ADR-0012, accepted by the owner 28 Nov 2026). These take the 
 - **S-41** Config is schema-validated, written atomically, and versioned. If a worker fails to start on a new config, the supervisor restores the last good one and reports why.
 - **S-42** No telemetry. The only outbound connections are the tunnel and the update check, and Settings lists both. After 1.0, Tailscale Funnel (ADR-0013) adds a third, to Tailscale's control plane and relays on TCP 443 (S-82), and Settings lists it too (owner, 28 Nov 2026).
 
+Scheduled backups (after 1.0, ADR-0016, accepted by the owner 28 Nov 2026):
+
+- **S-99** A backup holds only the settings and the files of the site folders the owner chose. It never holds a secret, a DPAPI blob, an unwrapped backup key, a pipe name or a log, and it leaves out never-serve names, private keys and environment files, reporting each omission.
+- **S-100** Site files are read only by an unprivileged role of its own, which can read only the chosen folders, follows no link out of them, cannot read secrets or settings, writes no file and opens no network connection. No service writes to a user-chosen path, and no control method accepts one.
+- **S-101** Every archive is authenticated, and verified whole before any of it is parsed or restored. One that fails is refused. A verified archive is still read strictly, within fixed limits, and its settings pass the normal validation.
+- **S-102** No archive leaves the protected folder unencrypted. Copies outside it are written by the signed-in user's process. The passphrase is write-only and never stored; the keys are kept in the secrets store.
+- **S-103** Restoring settings goes only through the confirmed, audited import (S-32). Restoring files writes only into a new or empty folder the user picks, as that user, never over a live site, and publishes nothing by itself.
+
 ### 5.6 Cloudflare credentials
 
 - **S-50** The default connection method is a tunnel token, which can only run one tunnel. API-token mode (later) documents the exact minimum permissions and refuses a Global API Key.
@@ -472,7 +480,7 @@ After 1.0, in this order (owner decisions, 17 and 21 Nov 2026). Each item gets i
 3. **Permanent free address through Tailscale Funnel.** A stable `ts.net` address without buying a domain (section 12, Domain). A new role like the tunnel launcher, using Tailscale's embedded Go library (`tsnet`) and forwarding to the web worker on loopback, so the firewall still sees every request. To settle first: a third outbound connection (S-42), Funnel-only so no other tailnet device reaches it (S-01), the Tailscale sign-in key stored like the tunnel token (S-40), the dependency audit (S-75), and Funnel's current bandwidth limits and free-plan terms. Design in ADR-0013 (accepted by the owner 28 Nov 2026), with S-79 to S-83 in section 5.1; built after the MCP server, after 1.0.0.
 4. **Windows notifications** for site down, tunnel down, attack spike and update ready, shown by the tray, which receives them from the supervisor; the user picks which, and repeats are throttled.
 5. **Password-protected sites.** A free way to keep a site private without a domain for Cloudflare Access. Only a strong password hash is stored, encrypted, never on disk where the web worker can read it; the per-client rate limit slows guessing, and access logs already drop the `Authorization` header (S-18). To settle: the browser's own prompt or a login page.
-6. **Scheduled backups** of settings and site folders to a folder the user picks, keeping the last few copies. Secrets are never included (S-40); restoring is a weakening action (S-32); the supervisor needs read access to site folders.
+6. **Scheduled backups** of settings and chosen static site folders, daily, keeping the last 7 in a protected folder, with an optional encrypted second copy that the tray writes to a folder the user picks. Secrets are never included (S-40); restoring settings goes through the confirmed import (S-32); site folders are read by a locked-down backup role of its own, not by the supervisor. Design in ADR-0016 (accepted by the owner 28 Nov 2026), with S-99 to S-103 in section 5.5.
 7. **App runner.** Starts a proxied app at boot and restarts it after a crash, under its own locked-down account instead of the user's. Conflicts with S-31 (no method accepts a command to run); the proposal is that the program is chosen only in an elevated setup step, and the control panel can then only start, stop or restart it by name.
 8. Firewall exclusions in the UI.
 9. Traffic charts.
