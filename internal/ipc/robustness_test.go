@@ -159,7 +159,7 @@ func TestHandlerPanicIsContained(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	user := me(t)
 	path := pipeName(t)
-	ln, err := Listen(path, winsec.ControlPipeSDDL(user, user))
+	ln, err := Listen(path, winsec.ControlPipeSDDL(winsec.SupervisorSID(user), user))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestFailedReasonReachesSupervisor(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	user := me(t)
 	path := pipeName(t)
-	ln, err := Listen(path, winsec.WorkerPipeSDDL(user, user))
+	ln, err := Listen(path, winsec.WorkerPipeSDDL(winsec.SupervisorSID(user), winsec.WebSID(user)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestAgentExitsAfterFatalLoad(t *testing.T) {
 	testutil.CheckGoroutines(t)
 	user := me(t)
 	path := pipeName(t)
-	ln, err := Listen(path, winsec.WorkerPipeSDDL(user, user))
+	ln, err := Listen(path, winsec.WorkerPipeSDDL(winsec.SupervisorSID(user), winsec.WebSID(user)))
 	if err != nil {
 		t.Fatal(err)
 	}
