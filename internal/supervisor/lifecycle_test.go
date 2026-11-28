@@ -294,8 +294,12 @@ func waitRestored(t *testing.T, h *harness, id, cause string) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	if !auditHas(t, h, "config.restored", "cause", cause) {
-		t.Fatalf("no config.restored entry with cause %s", cause)
+	// the entry is written after the revision is saved
+	for !auditHas(t, h, "config.restored", "cause", cause) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no config.restored entry with cause %s", cause)
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
 }
 
