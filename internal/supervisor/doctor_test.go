@@ -480,6 +480,16 @@ func TestDoctorOwnTraffic(t *testing.T) {
 	writeDocLog(t, e.s.opts.Paths.WebLogs(), accesslog.LogName, acc)
 	want(t, one(t, checkOwnTraffic, e), ipc.DoctorOK, ipc.ReasonOK, "")
 	want(t, one(t, checkOwnTraffic, docEnv(t, cfg)), ipc.DoctorOK, ipc.ReasonOK, "")
+
+	// a site with no address of its own has no requests to compare the
+	// blocks with, so Doctor does not call them its own visitors (code review)
+	local := cfg
+	local.Sites = []config.Site{docProxy("app", "127.0.0.1:3000")}
+	local.Sites[0].Hostnames = nil
+	e = docEnv(t, local)
+	writeDocLog(t, e.s.opts.Paths.WebLogs(), "firewall.log", fw)
+	writeDocLog(t, e.s.opts.Paths.WebLogs(), accesslog.LogName, nil)
+	want(t, one(t, checkOwnTraffic, e), ipc.DoctorOK, ipc.ReasonOK, "")
 }
 
 func TestDoctorBoundsResults(t *testing.T) {

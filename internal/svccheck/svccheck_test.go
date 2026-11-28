@@ -68,11 +68,22 @@ func TestCompare(t *testing.T) {
 	if f := Compare(sup, exe, g, CanonDACL); f != "" {
 		t.Fatalf("the default supervisor descriptor differs in %q", f)
 	}
-	for _, bad := range []string{"D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;DC;;;IU)", "D:(A;;WD;;;WD)", "D:(A;;GA;;;AU)", "D:NO_ACCESS_CONTROL"} {
+	for _, bad := range []string{"D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;DC;;;IU)", "D:(A;;WD;;;WD)", "D:(A;;GA;;;AU)", "D:NO_ACCESS_CONTROL",
+		// a callback ACE granting Everyone WRITE_DAC (code review)
+		"D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(XA;;WD;;;WD;(Member_of {SID(BA)}))"} {
+		// each must parse, so the check fails on its ACEs, not on the text
+		if _, err := CanonDACL(bad); err != nil {
+			t.Fatalf("%s: %v", bad, err)
+		}
 		g.DACL = bad
 		if f := Compare(sup, exe, g, CanonDACL); f != FieldDACL {
 			t.Errorf("%s passed for the supervisor", bad)
 		}
+	}
+	// a deny ACE takes rights away: the supervisor's descriptor still passes
+	g.DACL = "D:(D;;WD;;;WD)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)"
+	if f := Compare(sup, exe, g, CanonDACL); f != "" {
+		t.Errorf("a deny ACE failed the supervisor's descriptor: %q", f)
 	}
 	if f := Compare(w, exe, good(w, exe), func(string) (string, error) { return "", errors.New("bad") }); f != FieldDACL {
 		t.Fatalf("an SDDL that does not parse matched: %q", f)

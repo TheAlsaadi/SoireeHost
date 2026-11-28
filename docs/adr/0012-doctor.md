@@ -243,7 +243,7 @@ The owner accepted all seven recommendations ("Accept all (Recommended)", 28 Nov
 4. [x] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above (draft pull request 56).
 5. [ ] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`).
 6. [ ] Rows for S-76 to S-78 in `docs/SECURITY_CHECKLIST.md`; `docs/USER_GUIDE.md` gets a Doctor section.
-7. [ ] `code-review` at `high` and `security-review` before merging; ships as an ordinary signed update.
+7. [x] `code-review` at `high` and `security-review` before merging (29 Nov 2026, see "Reviews before merging"); ships as an ordinary signed update.
 
 ## Build-time notes (28 Nov 2026, draft pull request 56)
 
@@ -291,4 +291,14 @@ The owner's PC was busy with the 72-hour soak, so only the run time could be mea
 
 - The owner's approval of the static screen, then of the wired one (action item 5).
 - The installed-system tests (tag `e2e`) and the no-outbound capture in the CI isolation job. The unit tests check that only loopback addresses are dialled.
-- `code-review` at `high` and `security-review` before merging (action item 7); `differential-review` ran on the draft.
+
+### Reviews before merging (29 Nov 2026)
+
+`code-review` at `high` found four points, all fixed on the branch:
+
+- "Open site" and "Open Activity" now open on the result's own site. Before this fix, the panel's `go` dropped the site id, so they opened on the first site (`Activity.test.ts`). Security's "Open site" button gains the same fix.
+- `svc.identity` fails a callback or object ACE that grants change rights on the supervisor service. Before this fix, it skipped every ACE type except a plain allow (`TestCompare`).
+- `prot.own_traffic` stays quiet for a site with no hostname or quick-share link. Before this fix, it had no requests to compare the blocks with and treated them as 100% of the site's traffic (`TestDoctorOwnTraffic`).
+- The own-traffic paging is strict at page edges. That can only lower the counts; this is now recorded in the code.
+
+`security-review` found nothing at Medium or above. All eight points checked (read-only, the limits, S-32 on every weakening call, no weakening fix, text rendering, no new elevated surface, no new outbound connection, and the S-76 to S-78 tests) were found to hold. The points it rejected are listed in pull request 56.

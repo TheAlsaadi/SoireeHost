@@ -131,8 +131,15 @@ func onlyAdminsChange(sddl string) bool {
 		if err := windows.GetAce(acl, i, &ace); err != nil {
 			return false
 		}
-		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Mask&changeRights == 0 {
+		// every ACE type keeps its mask right after the header; a deny ACE
+		// takes rights away and is never a problem
+		if denyACE(ace.Header.AceType) || ace.Mask&changeRights == 0 {
 			continue
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+			// a callback or object ACE that grants change rights: its SID
+			// is not at SidStart, and it grants them to someone, so it fails
+			return false
 		}
 		// #nosec G103 -- the SID starts at SidStart inside the ACE, as the API defines
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
@@ -141,6 +148,12 @@ func onlyAdminsChange(sddl string) bool {
 		}
 	}
 	return true
+}
+
+// denyACE reports the deny ACE types: ACCESS_DENIED, ACCESS_DENIED_OBJECT,
+// ACCESS_DENIED_CALLBACK and ACCESS_DENIED_CALLBACK_OBJECT.
+func denyACE(t byte) bool {
+	return t == windows.ACCESS_DENIED_ACE_TYPE || t == 0x6 || t == 0xA || t == 0xC
 }
 
 // CanonDACL turns an SDDL access list into the form GetSecurityInfo reports.

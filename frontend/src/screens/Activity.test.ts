@@ -95,3 +95,33 @@ describe("Activity shows attacker text as text (S-34)", () => {
     expect((window as unknown as { __pwned?: number }).__pwned).toBe(0);
   });
 });
+
+// Doctor's "Open Activity" sends the user here for one site (code review of
+// pull request 56): the first page asked for is that site's.
+describe("Activity opened for a site", () => {
+  it("filters on the site it was sent", async () => {
+    const asked: ipc.AccessListParams[] = [];
+    setApi(
+      new Proxy({} as Api, {
+        get: (_t, prop) => {
+          if (prop === "activity")
+            return async (p: ipc.AccessListParams) => {
+              asked.push(p);
+              return { entries: [], skipped: 0, more: false };
+            };
+          if (prop === "onFolderDropped") return () => () => {};
+          return () => new Promise<never>(() => {});
+        },
+      }),
+    );
+    app.config = { version: 1, listen: "127.0.0.1:8787", server: {} as never, tunnel: {} as never, updates: { off: false }, sites: [] };
+    const target = document.createElement("div");
+    document.body.append(target);
+    const cmp = mount(Activity, { target, props: { initialSite: "recipes" } });
+    await settle();
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked[0]?.site_id).toBe("recipes");
+    void unmount(cmp);
+    target.remove();
+  });
+});

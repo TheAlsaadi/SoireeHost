@@ -646,6 +646,9 @@ func checkOwnTraffic(ctx context.Context, e *doctorEnv) []ipc.DoctorCheck {
 				old = true
 				break
 			}
+			// the next page starts before this time; the reader's Before is
+			// strict, so events sharing the boundary's second may be missed.
+			// That only lowers the counts, and Doctor stays quiet.
 			before = ev.Time
 			if ev.Action != fwevent.ActionBlocked {
 				continue
@@ -677,7 +680,12 @@ func checkOwnTraffic(ctx context.Context, e *doctorEnv) []ipc.DoctorCheck {
 		if worst.site == "" {
 			continue
 		}
-		total := e.siteRequests(ctx, site.ID, hosts, since)
+		total, counted := e.siteRequests(ctx, site.ID, hosts, since)
+		if !counted {
+			// a site with no address of its own has no requests to share
+			// the blocks with: no basis for "its own visitors"
+			continue
+		}
 		total = max(total, blocks[worst])
 		if blocks[worst]*100 < ownTrafficMinShare*total {
 			continue
@@ -697,8 +705,9 @@ func checkOwnTraffic(ctx context.Context, e *doctorEnv) []ipc.DoctorCheck {
 }
 
 // siteRequests counts a site's requests since a time, reading at most
-// ownTrafficPages pages of the access log.
-func (e *doctorEnv) siteRequests(ctx context.Context, id string, hosts map[string]string, since time.Time) int {
+// ownTrafficPages pages of the access log. It reports false when the site
+// has no hostname or quick share link, so its requests cannot be counted.
+func (e *doctorEnv) siteRequests(ctx context.Context, id string, hosts map[string]string, since time.Time) (int, bool) {
 	want := map[string]bool{}
 	for h, sid := range hosts {
 		if sid == id {
@@ -706,7 +715,7 @@ func (e *doctorEnv) siteRequests(ctx context.Context, id string, hosts map[strin
 		}
 	}
 	if len(want) == 0 {
-		return 0
+		return 0, false
 	}
 	n := 0
 	var before time.Time
@@ -724,7 +733,7 @@ func (e *doctorEnv) siteRequests(ctx context.Context, id string, hosts map[strin
 			break
 		}
 	}
-	return n
+	return n, true
 }
 
 // checkWeakened: prot.weakened, a Note for each exception the Security
