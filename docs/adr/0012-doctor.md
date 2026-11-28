@@ -241,7 +241,7 @@ The owner accepted all seven recommendations ("Accept all (Recommended)", 28 Nov
 2. [x] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here (see "Build-time notes").
 3. [x] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md` (the registry rule store; no dependency).
 4. [x] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above (draft pull request 56).
-5. [ ] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`).
+5. [x] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`). Approved by the owner on 29 Nov 2026 ("Approve the screen").
 6. [ ] Rows for S-76 to S-78 in `docs/SECURITY_CHECKLIST.md`; `docs/USER_GUIDE.md` gets a Doctor section.
 7. [x] `code-review` at `high` and `security-review` before merging (29 Nov 2026, see "Reviews before merging"); ships as an ordinary signed update.
 
@@ -289,7 +289,7 @@ The owner's PC was busy with the 72-hour soak, so only the run time could be mea
 
 ### Not done yet
 
-- The owner's approval of the static screen, then of the wired one (action item 5).
+- The owner's approval of the static screen: given 29 Nov 2026 (action item 5).
 - The installed-system tests (tag `e2e`) and the no-outbound capture in the CI isolation job. The unit tests check that only loopback addresses are dialled.
 
 ### Reviews before merging (29 Nov 2026)
