@@ -1,15 +1,15 @@
 # Hand-over
 
-Rewritten 28 Nov 2026. The Claude subscription that built SoiréeHost so far ends around 1 Dec 2026, and another Claude account continues. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
+Final hand-over from the old account, 29 Nov 2026. The Claude subscription that built SoiréeHost so far ends around 1 Dec 2026, and another Claude account continues. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
 
 **The split (owner, 28 Nov 2026):** the old account does everything that does not need the soak result. The new account does the rest, in the order below: soak result, records, `v1.0.0-rc.1`, the held pull requests, sign-off, `v1.0.0`.
 
-**Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (48% used on 28 Nov at about 15:00 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
+**Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (71% used on 28 Nov at about 21:30 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
 
-## 1. Current state (28 Nov 2026)
+## 1. Current state (29 Nov 2026)
 
 - Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, fuzzing in stage 4 passed, **the 72-hour soak is running**, and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released. `docs/HISTORY.md` has the record.
-- **Merged:** everything up to pull request 43, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37) and the test fix 42.
+- **Merged:** everything up to pull request 55, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37), the test fix 42, the hand-over and tag decision (46, 48, 50) and the post-1.0 designs (section 5).
 - **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
 
   | Pull request | Branch | Content |
@@ -19,8 +19,9 @@ Rewritten 28 Nov 2026. The Claude subscription that built SoiréeHost so far end
   | 39 | `claude/audit-medium-fixes-e66f53` | SE-13, SE-15 |
   | 41 | `claude/update-restart-race` | UPD-1 |
   | 44 | `claude/after-rc1-low-findings` | the Low findings and CR-4 to CR-7 |
+  | [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) | `claude/doctor-build` | Doctor, stacked on 45. **Held until `v1.0.0` is released**, not only the rc.1 tag (section 5). |
 
-- **CI:** the fuzz run 46010926821 on `03f57bb` passed (23 targets, 47 jobs, no crash). The last CI result of pull request 45: `gh pr checks 45`.
+- **CI:** the fuzz run 46010926821 on `03f57bb` passed (23 targets, 47 jobs, no crash). Pull requests 45 and 56 were green on 29 Nov; look again with `gh pr checks 45`.
 - **Combining the four:** two places needed code changes, listed in pull request 45 and in the `docs/HISTORY.md` on its branch (`winsec.applyDescriptor` and `setup` `rollback`).
 
 ## 2. The soak
@@ -28,6 +29,7 @@ Rewritten 28 Nov 2026. The Claude subscription that built SoiréeHost so far end
 - **Where:** the VirtualBox VM "SoireeHost-check" on the owner's PC, started from its "clean" snapshot. It runs without Claude.
 - **Candidate:** Release dry run 46011058681 on `03f57bb` (`0.0.0-dryrun.24`). Kit: `C:\Users\moham\SoireeHost-soak-kit` (`soireehost.exe` SHA-256 `aeb0f84c2c2e16a7066585613190fb68ae8dc6fdadd7fe16e6a3d48d212dea91`, `e2e.test.exe` SHA-256 `c29c2868ecf1430a762ffc1a61fc44992dcb4714f551d1a7a7deed0c0f1b9bfd`, `SHA256SUMS`, `SOAK-INSTRUCTIONS.md`).
 - **Times:** started 28 Nov 2026 00:29:44 UTC (03:29:44 local, +03:00), writing to `C:\soak` in the VM. **Ends about 1 Dec 2026 00:30 UTC** (03:30 local).
+- **Progress (owner's report, 28 Nov 23:07 local, 20:07 UTC):** 19.6 of 72 hours; 2,329 of 2,335 probes returned 200; 4 tunnel drops, all recovered; one 530 at 17:05. The VM clock lags (VirtualBox "snail mode"), so check that the run has ended before judging it.
 - **While it runs:** keep the PC light (no local builds or full test runs; CI does that), do not sleep it, power off the VM or click in the VM's admin PowerShell window. Earlier trials: one failed at 98.65% (VM stalls on Hyper-V), then a 2-hour trial passed at 99.574%.
 
 ### Collect the results (before powering off the VM)
@@ -76,7 +78,7 @@ One small pull request: the soak result (dates, availability, peak memory per ro
 
 Owner decision, 28 Nov 2026 ("Tag main's tip"): **`v1.0.0-rc.1` is tagged on the tip of `main` at tag time, not on the soaked `03f57bb`,** so it ships with SE-03 fixed. This replaces the earlier wording "ship rc.1 exactly as soaked" for the choice of commit. The condition: the only program change since `03f57bb` is the SE-03 move, the removal of the uncalled `SetFolderSDDL`.
 
-**Do not merge pull request 45, or any of 39, 40, 41, 44, before the tag.**
+**Do not merge pull request 45, or any of 39, 40, 41, 44, before the tag.** Pull request 56 waits for `v1.0.0`.
 
 Run this before tagging:
 
@@ -222,9 +224,27 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
 5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
 6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026); build after 1.0.0. MCP server accepted; build after Doctor, after 1.0.0 (`docs/adr/0011-mcp-server.md`). Tailscale Funnel accepted (owner decisions of 28 Nov 2026); build after 1.0.0 (`docs/adr/0013-tailscale-funnel.md`). Scheduled backups accepted; build after 1.0.0 (`docs/adr/0016-scheduled-backups.md`). Password-protected sites accepted; build after 1.0.0 (`docs/adr/0015-password-protected-sites.md`). App runner accepted (ADR-0017, owner decisions of 28 Nov 2026); build last, after 1.0.0 (`docs/adr/0017-app-runner.md`). Notifications accepted; build after 1.0.0; the toast spike comes first (`docs/adr/0014-notifications.md`, owner decisions of 28 Nov 2026).
+7. After 1.0: section 5.
 
-## 5. Owner decisions on record
+## 5. After 1.0.0
+
+ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as designs. Build them in this order (`docs/PLAN.md`, Phase 7, "After 1.0"); each ships as an ordinary signed update:
+
+| Order | Item | ADR | State |
+| --- | --- | --- | --- |
+| 1 | Doctor | 0012 | Built, in draft pull request 56 |
+| 2 | MCP server | 0011 | **The next build** |
+| 3 | Tailscale Funnel | 0013 | Design; see the upstream issue below |
+| 4 | Notifications | 0014 | Design; the toast spike comes first |
+| 5 | Password-protected sites | 0015 | Design |
+| 6 | Scheduled backups | 0016 | Design |
+| 7 | App runner | 0017 | Design |
+
+- **Doctor (56):** `code-review` at `high` and a security review done, CI green, and the screen approved by the owner on 29 Nov 2026 (the pull request's text, written before the approval, still lists it as awaiting). Left, from its description: installed-system tests (tag `e2e`) with the no-outbound capture, and the owner's VM check.
+- **Merge order:** pull request 45 after the rc.1 tag; then 56 **only after `v1.0.0` is released**. Before that, change its base to `main`, bring it up to date and confirm CI. Never merge 56 into `after-rc1-integration`.
+- **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. It is a public post: get the owner's go-ahead first.
+
+## 6. Owner decisions on record
 
 All decisions are in `docs/HISTORY.md`. The ones that bind the steps above:
 
@@ -232,7 +252,7 @@ All decisions are in `docs/HISTORY.md`. The ones that bind the steps above:
 - 28 Nov 2026: `v1.0.0-rc.1` is tagged on the tip of `main` at tag time, so it has the SE-03 fix, provided that is the only program change since the soaked `03f57bb` (section 3).
 - 28 Nov 2026: rc.1 takes no other fix; SE-02, SE-04, SE-06, SE-08, SE-09, SE-13, SE-15, UPD-1 and the Low findings are fixed after the tag, before 1.0.0. The seven Medium findings and UPD-1 are known issues in the rc.1 notes.
 
-## 6. How to work here
+## 7. How to work here
 
 - **Standing go-ahead (owner, 20 Nov 2026):** merge on green, change repository settings and run workflows without asking. Hand back credentials, administrator steps on the owner's PC, releases and other irreversible or serious matters.
 - **Ask before any administrator step on the owner's PC**, and never install the services there. Use CI runners or the VM.
@@ -240,7 +260,7 @@ All decisions are in `docs/HISTORY.md`. The ones that bind the steps above:
 - **No AI attribution** in commits, pull requests or release notes. Nothing paid.
 - `main` requires 8 checks and auto-merge is on, so `gh pr merge --auto --merge` waits for green CI. Before pushing to an open pull request, check it is not already merged.
 - **Keep the PC light while the soak runs.**
-- **Usage:** keep the context small, start a fresh session per stage, run at most 4 agents at once. Choose each new session's model for its task: Haiku for mechanical or read-only work, Sonnet for well-scoped changes with tests, Opus for design, security, fuzz triage and release decisions; say why.
+- **How the old account worked:** one orchestrator session started fresh sessions with narrow briefs, at most 4 at once, and checked usage between batches. Each session's model fit its task: Haiku for mechanical or read-only work, Sonnet for well-scoped changes with tests, Opus for security, design, fuzz triage and release decisions. Keep each context small.
 - **VM notes:** VirtualBox normally runs on Hyper-V on this PC: snapshot with the VM powered off; a restart in the VM can hang on a black screen, and a reset recovers it.
 - The Workflow tool was not available; the fp-check skill's stop hook looped after use.
 - Release prerequisites exist: update-signing key `229bc25eefe83c4a` (two offline backups with the owner), the `release` environment and its secret, the tag ruleset.
