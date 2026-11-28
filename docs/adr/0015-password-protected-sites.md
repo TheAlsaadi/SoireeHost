@@ -1,6 +1,6 @@
 # ADR-0015: Password-protected sites, a login page with signed session cookies
 
-**Status:** Proposed (design only, built after 1.0.0, fifth item on the roadmap after 1.0)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0, fifth item on the roadmap after 1.0)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -144,9 +144,9 @@ Neither is in the first version unless the owner decides so.
 - **Per-path exceptions** (owner decision 6). A short list of path prefixes that skip the password on one site, such as `/.well-known/` or a public `/status`. Risk: a prefix match is easy to get wrong across decoding forms (SE-25); it would use one `sitecheck.Path`, match on whole segments, and be weakening to add. Recommendation: not in the first version.
 - **Expiring links** (owner decision 7). A link that signs a friend in until a given time without the password: the panel makes a URL with a token MACed with the site's key and an expiry, the handler turns it into a normal session and redirects at once to the same path without the token (so it leaves the address bar and the `Referer`). Risk: links live on in chat histories and browser history until they expire; the access log already masks query values (S-18). Recommendation: not in the first version; if added later, at most 7 days, revocable through Sign everyone out, and making one is weakening.
 
-### 11. Security requirements (proposed)
+### 11. Security requirements
 
-Added to plan section 5.2 once the owner accepts them. They take the numbers S-84 to S-88, reserved for this feature.
+Added to plan section 5.2 when the owner accepted them (28 Nov 2026). They take the numbers S-84 to S-88, reserved for this feature.
 
 - **S-84** Passwords for protected sites are hashed by the supervisor with argon2id (64 MiB, 3 passes, 1 lane, 16-byte random salt) and stored only as a DPAPI secret in the secrets folder, with the site's session key. The plain password is write-only: never stored, logged, audited or read back. Hashes and keys reach the web worker only in memory over the web pipe, never in the config, its history, an export, a backup or a file the worker can read.
 - **S-85** A protected site fails closed. Without a valid session, every route of the site (tunnel, quick share, later Funnel) serves only the login page; if the hashes or key cannot be loaded, it answers 503. A proxied app never receives the session cookie.
@@ -264,24 +264,24 @@ Pros: best protection, no password store on the PC. Cons: unusable today. Kept f
 - The ADR-0013 Funnel route must give the worker a trusted client address, or the per-address limits fall back to the per-site one.
 - What we will revisit: per-path exceptions and expiring links (section 10), an identity header for proxied apps, sliding sessions, and Cloudflare Access once a domain exists.
 
-## Owner decisions (pending)
+## Owner decisions (28 Nov 2026)
 
-Each has a recommendation; nothing is built until the owner answers.
+The owner accepted all ten recommendations ("Accept all (Recommended)", 28 Nov 2026):
 
-1. **One shared password, named accounts, or both.** Recommended: both, per site, with named accounts limited to 10. A shared password is simplest; named accounts let the owner remove one friend without changing everyone's password and show who signed in.
-2. **Hash and parameters.** Recommended: argon2id, 64 MiB, 3 passes, 1 lane, adjusted only if one check takes over 1 s on the owner's PC.
-3. **Password rules.** Recommended: 12 to 128 characters, no composition rules, refuse common passwords and the site's own names, and offer Generate.
-4. **Session length.** Recommended: 7 days by default, settable from 1 to 30 days per site, with no sliding renewal; lengthening it is a weakening change.
-5. **Guessing limits and lockout.** Recommended: 5 failures per address in 15 minutes, then 15 minutes of 429 for that address; above 50 failures an hour across all addresses, one attempt every 10 seconds for the site; never a permanent lock; signed-in friends unaffected.
-6. **Per-path exceptions.** Recommended: not in the first version.
-7. **Expiring links.** Recommended: not in the first version; if added later, at most 7 days and revocable.
-8. **What counts as weakening.** Recommended: the list in section 7 (off, accounts to shared password, adding an account, replacing a password, longer sessions, rollback to less protection) needs confirmation; turning protection on, removing an account, signing everyone out and shorter sessions do not.
-9. **An identity header for proxied apps** (such as `X-SoireeHost-User: alice`). Recommended: not in the first version; incoming headers of that name are dropped either way.
-10. **S-84 to S-88.** Recommended: accept, and add them to plan section 5.2 and `docs/SECURITY_CHECKLIST.md` as planned.
+1. **One shared password, named accounts, or both.** Both, per site, with named accounts limited to 10. A shared password is simplest; named accounts let the owner remove one friend without changing everyone's password and show who signed in.
+2. **Hash and parameters.** argon2id, 64 MiB, 3 passes, 1 lane, adjusted only if one check takes over 1 s on the owner's PC.
+3. **Password rules.** 12 to 128 characters, no composition rules, refuse common passwords and the site's own names, and offer Generate.
+4. **Session length.** 7 days by default, settable from 1 to 30 days per site, with no sliding renewal; lengthening it is a weakening change.
+5. **Guessing limits and lockout.** 5 failures per address in 15 minutes, then 15 minutes of 429 for that address; above 50 failures an hour across all addresses, one attempt every 10 seconds for the site; never a permanent lock; signed-in friends unaffected.
+6. **Per-path exceptions.** Not in the first version.
+7. **Expiring links.** Not in the first version; if added later, at most 7 days and revocable.
+8. **What counts as weakening.** The list in section 7 (off, accounts to shared password, adding an account, replacing a password, longer sessions, rollback to less protection) needs confirmation; turning protection on, removing an account, signing everyone out and shorter sessions do not.
+9. **An identity header for proxied apps** (such as `X-SoireeHost-User: alice`). Not in the first version; incoming headers of that name are dropped either way.
+10. **S-84 to S-88.** Accepted, and added to plan section 5.2 and to `docs/SECURITY_CHECKLIST.md` as planned.
 
 ## Action items (at build time, after 1.0.0)
 
-1. [ ] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md`.
+1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
 2. [ ] Measure argon2id time and memory on the owner's PC and record them here.
 3. [ ] Move `golang.org/x/crypto` to a direct dependency: reason, licence (BSD-3-Clause) and a `govulncheck` run in `docs/DEPENDENCIES.md` (rule 5).
 4. [ ] `internal/config` (the `protection` field, validation, warnings, weakening rules), `internal/secrets` (the `siteauth_*` document), `internal/ipc` (methods, redacted types, the web-pipe field), `internal/supervisor` (hashing, rotation, audit), `internal/worker` (the handler, limits, login page), `internal/gui` and the frontend, with the tests above.
