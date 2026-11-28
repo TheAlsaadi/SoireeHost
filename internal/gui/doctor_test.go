@@ -16,12 +16,14 @@ func healthy(name string) (svccheck.Got, error) {
 		if w.Name != name {
 			continue
 		}
-		dacl := ""
-		if w.DACL != "" {
-			var err error
-			if dacl, err = svccheck.CanonDACL(w.DACL); err != nil {
-				return svccheck.Got{}, err
-			}
+		src := w.DACL
+		if src == "" {
+			// the descriptor Windows gives a new service, which the supervisor keeps
+			src = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"
+		}
+		dacl, err := svccheck.CanonDACL(src)
+		if err != nil {
+			return svccheck.Got{}, err
 		}
 		return svccheck.Got{Account: `NT SERVICE\` + name, SidType: svccheck.SidRestricted, Privileges: []string{svccheck.Privilege},
 			BinaryPath: `"` + testExe + `" ` + w.Role, Start: w.Start, DACL: dacl}, nil

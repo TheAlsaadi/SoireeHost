@@ -110,6 +110,39 @@ func ParseMultiString(b []byte) []string {
 	return out
 }
 
+// changeRights are the service rights that change it or its descriptor:
+// SERVICE_CHANGE_CONFIG, DELETE, WRITE_DAC, WRITE_OWNER, and the generic
+// write and all rights that include them.
+const changeRights = windows.SERVICE_CHANGE_CONFIG | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER | windows.GENERIC_WRITE | windows.GENERIC_ALL
+
+// onlyAdminsChange reports whether an access list lets no one but SYSTEM
+// and Administrators change the service.
+func onlyAdminsChange(sddl string) bool {
+	sd, err := windows.SecurityDescriptorFromString(sddl)
+	if err != nil {
+		return false
+	}
+	acl, _, err := sd.DACL()
+	if err != nil || acl == nil {
+		return false // no access list grants everyone everything
+	}
+	for i := range uint32(acl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(acl, i, &ace); err != nil {
+			return false
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Mask&changeRights == 0 {
+			continue
+		}
+		// #nosec G103 -- the SID starts at SidStart inside the ACE, as the API defines
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		if s := sid.String(); s != "S-1-5-18" && s != "S-1-5-32-544" {
+			return false
+		}
+	}
+	return true
+}
+
 // CanonDACL turns an SDDL access list into the form GetSecurityInfo reports.
 func CanonDACL(sddl string) (string, error) {
 	sd, err := windows.SecurityDescriptorFromString(sddl)

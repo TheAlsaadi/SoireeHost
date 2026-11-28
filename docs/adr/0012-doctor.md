@@ -273,6 +273,20 @@ The owner's PC was busy with the 72-hour soak, so only the run time could be mea
 - **The rail icon** is the existing magnifier ("search") from the Fluent set already in the panel, until the owner approves the static screen and an icon of its own (action item 5).
 - **`sys.outbound`** is always OK ("listed"); the panel points to the connections list in Settings instead of copying it.
 
+### After the differential review (28 Nov 2026)
+
+`differential-review` found 11 points, none high; all are fixed in the draft:
+
+- The panel checks that the service answers before it starts `doctor.run`. Before, a long run on the same connection could make the panel report "not answering" and offer Repair.
+- `fw.block_rules` also reads whether Windows Firewall is on in each profile, and whether Group Policy makes it ignore local rules (`EnableFirewall`, `AllowLocalPolicyMerge`). If either is true, the result is a Problem ("firewall_off") with no button. Inbound block rules win over allow rules in Windows Firewall, so an allow rule cannot override them.
+- A panic in a run clears it, so later calls are not left waiting. One caller's gap counts from the end of its run.
+- The result cap fits the worst case: 256 sites with every per-site result. That result fits in one frame (`TestDoctorWorstCaseFitsAFrame`), and the checks that are not per site are never cut.
+- `site.health` uses `Lstat` and does not follow a link at the site root, so a link to a network share cannot make Doctor connect anywhere.
+- "Turn on blocking" reads the settings as saved right before the call, so a stale copy cannot change the site's other fields.
+- `svc.identity` also checks the supervisor's own descriptor: only SYSTEM and Administrators may change the service.
+- A LAN proxy target has its own reason, "lan_target". The fix list can no longer be changed from outside `internal/ipc`.
+- The deviation in the fix-list test is recorded above. A frontend test now checks the parameters each fix sends.
+
 ### Not done yet
 
 - The owner's approval of the static screen, then of the wired one (action item 5).

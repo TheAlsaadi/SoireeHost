@@ -5,7 +5,7 @@
   import VisibleText from "../components/VisibleText.svelte";
   import { api, type ipc } from "../lib/api";
   import { t, type MessageKey } from "../lib/i18n";
-  import { app, applyConfig, refreshStatus, toastDone, toastError, withConfirmation } from "../lib/state.svelte";
+  import { applyConfig, refreshStatus, toastDone, toastError, withConfirmation } from "../lib/state.svelte";
   import { clock, type Tone } from "../lib/status";
   import { setupOK, setupProblem } from "../lib/setup";
   import { GROUPS, details, paramsOf, rowsOf, summarize, toRow, type Group, type Row } from "../lib/doctor";
@@ -32,7 +32,10 @@
   const callerGap = 5500;
 
   async function collect(): Promise<Row[]> {
-    const [local, remote] = await Promise.allSettled([api().doctorLocal(), api().doctorRun()]);
+    // one after the other: the panel's own "is the service answering" check
+    // must not wait behind a long doctor.run on the same connection
+    const [local] = await Promise.allSettled([api().doctorLocal()]);
+    const [remote] = await Promise.allSettled([api().doctorRun()]);
     const out: ipc.DoctorCheck[] = [];
     if (local.status === "fulfilled") out.push(...local.value);
     supervisorDown = remote.status !== "fulfilled";
@@ -109,9 +112,12 @@
           applyConfig(await withConfirmation((tok) => api().setSiteEnabled(f.site_id ?? "", false, tok)));
           break;
         case "turn_on_blocking": {
-          const site = app.config?.sites.find((s) => s.id === f.site_id);
+          // the settings as saved now, so nothing else about the site changes
+          const fresh = await api().config();
+          applyConfig(fresh);
+          const site = fresh.config.sites.find((s) => s.id === f.site_id);
           if (!site) throw new Error(t("error.generic"));
-          const next = { ...structuredClone($state.snapshot(site)), firewall: { ...site.firewall, mode: "block" } };
+          const next = { ...site, firewall: { ...site.firewall, mode: "block" } };
           applyConfig(await withConfirmation((tok) => api().putSite(next, tok)));
           break;
         }

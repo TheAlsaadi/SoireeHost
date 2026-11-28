@@ -69,6 +69,9 @@ type DoctorProbes struct {
 	// FirewallRules returns the Windows Firewall rules that carry one of
 	// the names setup uses.
 	FirewallRules func() ([]FirewallRule, error)
+	// FirewallOff names a firewall profile that is off, or whose policy
+	// ignores local rules, or "" when every profile enforces them.
+	FirewallOff func() (string, error)
 	// ProgramDir is the install folder the block rules must name.
 	ProgramDir func() (string, error)
 	// FreeBytes returns the free space on the volume holding path.
@@ -86,6 +89,9 @@ func (p DoctorProbes) withDefaults(s *Supervisor) DoctorProbes {
 	}
 	if p.FirewallRules == nil {
 		p.FirewallRules = readFirewallRules
+	}
+	if p.FirewallOff == nil {
+		p.FirewallOff = firewallOff
 	}
 	if p.ProgramDir == nil {
 		p.ProgramDir = installDir
@@ -164,12 +170,19 @@ func (s *Supervisor) doctor(ctx context.Context, c winsec.Caller) (any, *ipc.Err
 	r.mu.Unlock()
 
 	// the run does not depend on the caller's connection: others may be
-	// waiting for it
-	res := s.doctorRun(context.WithoutCancel(ctx))
-	r.mu.Lock()
-	r.last, r.running = &res, nil
-	close(ch)
-	r.mu.Unlock()
+	// waiting for it. Whatever happens, the run is cleared, so a panic in
+	// it cannot leave every later call waiting.
+	res := ipc.DoctorResult{Checks: []ipc.DoctorCheck{}}
+	defer func() {
+		r.mu.Lock()
+		r.last, r.running = &res, nil
+		// the gap counts from the end of the run, so one caller cannot keep
+		// Doctor running back to back
+		r.callers[c.SID] = r.now()
+		close(ch)
+		r.mu.Unlock()
+	}()
+	res = s.doctorRun(context.WithoutCancel(ctx))
 	return res, nil
 }
 
@@ -214,8 +227,10 @@ var doctorChecks = []doctorCheckFn{
 }
 
 // doctorRun runs every check at once, each with its own time limit inside
-// the run's. A check that does not answer in time is "could not check"; its
-// goroutine ends on its own, since every check is bounded.
+// the run's. A check that does not answer in time is "could not check". A
+// check blocked in a system call (a file or registry read) keeps its
+// goroutine until the call returns; a run cannot start while another is
+// going, so at most one run's worth can be outstanding.
 func (s *Supervisor) doctorRun(ctx context.Context) ipc.DoctorResult {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, doctorRunLimit)
@@ -276,10 +291,21 @@ func (s *Supervisor) doctorRun(ctx context.Context) ipc.DoctorResult {
 		}
 	}
 	if len(out) > ipc.MaxDoctorChecks {
-		out = out[:ipc.MaxDoctorChecks]
+		// cannot happen with MaxSites sites; if it did, the checks that are
+		// not per site still come through
+		var kept []ipc.DoctorCheck
+		for _, c := range out {
+			if !slices.Contains(perSiteChecks, c.ID) || len(kept) < ipc.MaxDoctorChecks-len(doctorChecks) {
+				kept = append(kept, c)
+			}
+		}
+		out = kept
 	}
 	return ipc.DoctorResult{Checks: out, Started: start, DurationMs: time.Since(start).Milliseconds()}
 }
+
+// perSiteChecks give one result per site.
+var perSiteChecks = []string{ipc.CheckSiteHealth, ipc.CheckExposure, ipc.CheckWAF, ipc.CheckOwnTraffic, ipc.CheckWeakened}
 
 // boundCheck holds a result to S-78: a known state, at most MaxDoctorParams
 // parameters of bounded length, and a fix only from Doctor's fix list, with
@@ -302,7 +328,7 @@ func boundCheck(r ipc.DoctorCheck) ipc.DoctorCheck {
 		r.Params[k] = cutText(v, ipc.MaxDoctorParamLen)
 	}
 	if r.Fix != nil {
-		m, ok := ipc.DoctorFixMethods[r.Fix.ID]
+		m, ok := ipc.DoctorFixMethod(r.Fix.ID)
 		if !ok {
 			r.Fix = nil
 		} else {
@@ -405,6 +431,14 @@ func checkBlockRules(_ context.Context, e *doctorEnv) []ipc.DoctorCheck {
 	if err != nil {
 		return couldNot(ipc.ReasonUnreadable)
 	}
+	// the rules count only while Windows Firewall is on and uses them
+	off, err := e.probes.FirewallOff()
+	if err != nil {
+		return couldNot(ipc.ReasonUnreadable)
+	}
+	if off != "" {
+		return []ipc.DoctorCheck{{State: ipc.DoctorProblem, Reason: ipc.ReasonFirewallOff, Params: map[string]string{"profile": off}}}
+	}
 	rules, err := e.probes.FirewallRules()
 	if err != nil {
 		return couldNot(ipc.ReasonUnreadable)
@@ -486,7 +520,7 @@ func checkSiteHealth(ctx context.Context, e *doctorEnv) []ipc.DoctorCheck {
 		case site.Type == config.TypeProxy && site.Proxy != nil:
 			addr, local := loopbackTarget(site.Proxy.Target)
 			if !local {
-				out = append(out, ipc.DoctorCheck{State: ipc.DoctorUnknown, Reason: ipc.ReasonNotChecked, Params: p})
+				out = append(out, ipc.DoctorCheck{State: ipc.DoctorUnknown, Reason: ipc.ReasonLANTarget, Params: p})
 				continue
 			}
 			_, port, _ := net.SplitHostPort(addr)
@@ -496,8 +530,13 @@ func checkSiteHealth(ctx context.Context, e *doctorEnv) []ipc.DoctorCheck {
 				continue
 			}
 		case site.Type == config.TypeStatic && site.Static != nil:
-			fi, err := os.Stat(site.Static.Root)
+			// Lstat: a link is not followed, so a link to a network share
+			// cannot make Doctor connect anywhere (S-76)
+			fi, err := os.Lstat(site.Static.Root)
 			switch {
+			case err == nil && fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0:
+				out = append(out, ipc.DoctorCheck{State: ipc.DoctorUnknown, Reason: ipc.ReasonNotChecked, Params: p})
+				continue
 			case errors.Is(err, os.ErrNotExist) || (err == nil && !fi.IsDir()):
 				out = append(out, ipc.DoctorCheck{State: ipc.DoctorProblem, Reason: ipc.ReasonMissing, Params: p, Fix: &ipc.DoctorFix{ID: ipc.FixOpenSite, SiteID: site.ID}})
 				continue

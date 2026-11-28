@@ -71,6 +71,7 @@ const supervisorChecks: ipc.DoctorCheck[] = [
 ];
 
 let calls: string[] = [];
+let args: Record<string, unknown[]> = {};
 let putConfirmation = false;
 
 function stubApi(): Api {
@@ -82,6 +83,7 @@ function stubApi(): Api {
         (fn: (...a: unknown[]) => unknown) =>
         async (...a: unknown[]) => {
           calls.push(prop);
+          args[prop] = a;
           return fn(...a);
         };
       switch (prop) {
@@ -91,6 +93,8 @@ function stubApi(): Api {
           return record(() => result(supervisorChecks));
         case "status":
           return record(() => ({}));
+        case "config":
+          return record(() => ({ revision: 3, config: { ...app.config!, sites: [{ ...app.config!.sites[0]!, name: "Saved name" }] }, warnings: [] }));
         case "setSiteEnabled":
           return record(() => cfg);
         case "putSite":
@@ -109,7 +113,7 @@ function stubApi(): Api {
 }
 
 async function settle() {
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 20; i++) {
     await Promise.resolve();
     flushSync();
   }
@@ -128,6 +132,7 @@ describe("Doctor screen", () => {
 
   beforeEach(() => {
     calls = [];
+    args = {};
     went = [];
     putConfirmation = false;
     setApi(stubApi());
@@ -205,6 +210,8 @@ describe("Doctor screen", () => {
     button(document.body, "Go ahead").click();
     await settle();
     expect(calls).toContain("setSiteEnabled");
+    // the fix's own parameters: this site, switched off, no token
+    expect(args.setSiteEnabled).toEqual(["blog", false, ""]);
   });
 
   it("passes a weakening answer's own sentences to the confirmation, and a decline changes nothing", async () => {
@@ -217,6 +224,10 @@ describe("Doctor screen", () => {
     await settle();
     expect(confirmation.open).toBe(true);
     expect(confirmation.sentences).toEqual(["SUPERVISOR SENTENCE"]);
+    // the site as saved now, with blocking on and nothing else changed
+    const sent = args.putSite?.[0] as { name: string; firewall: { mode: string } };
+    expect(sent.firewall.mode).toBe("block");
+    expect(sent.name).toBe("Saved name");
     answerConfirmation(false);
     await settle();
     expect(calls.filter((c) => c === "putSite").length).toBe(1);

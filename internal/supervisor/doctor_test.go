@@ -44,6 +44,7 @@ func docEnv(t *testing.T, cfg config.Config) *doctorEnv {
 			Folder:        func(Folder) error { return nil },
 			Program:       func() (string, string) { return "", "" },
 			FirewallRules: func() ([]FirewallRule, error) { return goodRules(`C:\SH`), nil },
+			FirewallOff:   func() (string, error) { return "", nil },
 			ProgramDir:    func() (string, error) { return `C:\SH`, nil },
 			FreeBytes:     func(string) (uint64, error) { return 50 << 30, nil },
 			Dial:          func(context.Context, string) error { return nil },
@@ -234,6 +235,17 @@ func TestDoctorBlockRules(t *testing.T) {
 	e := docEnv(t, config.Default())
 	e.probes.FirewallRules = func() ([]FirewallRule, error) { return nil, os.ErrPermission }
 	want(t, one(t, checkBlockRules, e), ipc.DoctorUnknown, ipc.ReasonUnreadable, "")
+	// rules that Windows does not apply do not count
+	e = docEnv(t, config.Default())
+	e.probes.FirewallOff = func() (string, error) { return "Public", nil }
+	r := one(t, checkBlockRules, e)
+	want(t, r, ipc.DoctorProblem, ipc.ReasonFirewallOff, "")
+	if r.Params["profile"] != "Public" {
+		t.Fatalf("%+v", r.Params)
+	}
+	if _, err := firewallOff(); err != nil {
+		t.Logf("firewall profiles unreadable here: %v", err)
+	}
 	for _, bad := range []string{"", "Action=Block", "v2.33|Action", "v2.33|=x", "v1.0|Action=Block", strings.Repeat("v2.33|A=b", 2000)} {
 		if _, ok := ParseFirewallRule(bad); ok {
 			t.Errorf("parsed %.40q", bad)
@@ -299,7 +311,7 @@ func TestDoctorSiteHealth(t *testing.T) {
 	if r[1].Params["port"] != strconv.Itoa(closed) || r[1].Fix.SiteID != "down" {
 		t.Fatalf("closed port %+v", r[1])
 	}
-	want(t, r[2], ipc.DoctorUnknown, ipc.ReasonNotChecked, "")
+	want(t, r[2], ipc.DoctorUnknown, ipc.ReasonLANTarget, "")
 	want(t, r[3], ipc.DoctorProblem, ipc.ReasonMissing, ipc.FixOpenSite)
 	want(t, r[4], ipc.DoctorOK, ipc.ReasonOK, "")
 	// S-76: only loopback is ever dialled
@@ -591,6 +603,7 @@ func failingProbes() DoctorProbes {
 		Folder:        func(Folder) error { return fail },
 		Program:       func() (string, string) { return ipc.ReasonChanged, tunnel.ExeName },
 		FirewallRules: func() ([]FirewallRule, error) { return nil, nil },
+		FirewallOff:   func() (string, error) { return "Public", nil },
 		ProgramDir:    func() (string, error) { return `C:\SH`, nil },
 		FreeBytes:     func(string) (uint64, error) { return 1, nil },
 		Dial:          func(context.Context, string) error { return fail },
@@ -653,7 +666,7 @@ func TestDoctorChangesNothing(t *testing.T) {
 // its audit entry.
 func TestDoctorFixesAreExistingNonWeakeningCalls(t *testing.T) {
 	allowed := []string{"", ipc.MethodSiteSetEnabled, ipc.MethodSitePut, ipc.MethodUpdateSetCheck, ipc.MethodUpdateCheck, ipc.MethodTunnelOffline}
-	for id, m := range ipc.DoctorFixMethods {
+	for id, m := range ipc.DoctorFixes() {
 		if !slices.Contains(allowed, m) {
 			t.Errorf("fix %s calls %s, which is not on owner decision 2's list", id, m)
 		}
@@ -689,7 +702,8 @@ func TestDoctorFixesAreExistingNonWeakeningCalls(t *testing.T) {
 		if err := h.call(ipc.MethodAuditList, ipc.AuditListParams{Limit: ipc.MaxAuditPage}, &rep); err != nil {
 			t.Fatal(err)
 		}
-		err := h.call(ipc.DoctorFixMethods[c.fix], c.params, nil)
+		m, _ := ipc.DoctorFixMethod(c.fix)
+		err := h.call(m, c.params, nil)
 		var e *ipc.Error
 		if errors.As(err, &e) && e.Code == ipc.CodeConfirmationRequired {
 			t.Fatalf("fix %s needs a confirmation: it weakens (owner decision 3)", c.fix)
@@ -823,4 +837,57 @@ func TestDoctorRunFindsPlantedEnv(t *testing.T) {
 		}
 	}
 	t.Fatalf("the planted .env was not found: %+v", res.Checks)
+}
+
+// A panic inside a run clears it: later calls run again instead of waiting.
+func TestDoctorPanicDoesNotWedge(t *testing.T) {
+	swapChecks(t, []doctorCheckFn{{id: ipc.CheckOutbound, group: ipc.GroupSystem, run: checkOutbound}})
+	s := &Supervisor{started: time.Now()}
+	s.web = newWorkerMgr(s, ipc.RoleWeb, "", "")
+	s.tunnel = newWorkerMgr(s, ipc.RoleTunnel, "", "")
+	// no store: the snapshot panics in doctorRun itself
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = s.doctor(t.Context(), winsec.Caller{SID: "S-1-5-21-1-2-3-1"})
+	}()
+	s.doc.mu.Lock()
+	running := s.doc.running
+	s.doc.mu.Unlock()
+	if running != nil {
+		t.Fatal("a panicking run was left running")
+	}
+}
+
+// The largest possible result (MaxSites sites, each with every per-site
+// result, names at their longest) fits in one frame, and the checks that
+// are not per site are never cut.
+func TestDoctorWorstCaseFitsAFrame(t *testing.T) {
+	var checks []ipc.DoctorCheck
+	name := strings.Repeat("\u00e9", 64)
+	for i := range config.MaxSites {
+		p := map[string]string{"site": fmt.Sprintf("site-%03d", i), "name": name, "port": "65535", "count": "1000"}
+		for range 8 {
+			checks = append(checks, ipc.DoctorCheck{ID: ipc.CheckWeakened, Group: ipc.GroupProtection, State: ipc.DoctorNote, Reason: ipc.ReasonWellKnown,
+				Params: p, Fix: &ipc.DoctorFix{ID: ipc.FixOpenSite, SiteID: p["site"]}})
+		}
+	}
+	if len(checks)+len(doctorChecks) > ipc.MaxDoctorChecks {
+		t.Fatalf("cap %d below the worst case %d", ipc.MaxDoctorChecks, len(checks)+len(doctorChecks))
+	}
+	b, err := json.Marshal(ipc.Response{ID: 1, Result: mustJSON(t, ipc.DoctorResult{Checks: checks})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > ipc.MaxFrame {
+		t.Fatalf("worst-case result is %d bytes, over the %d-byte frame", len(b), ipc.MaxFrame)
+	}
+}
+
+func mustJSON(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

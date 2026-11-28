@@ -14,9 +14,13 @@ func good(w Want, exe string) Got {
 		BinaryPath: `"` + exe + `" ` + w.Role, Start: w.Start, DACL: canon(w.DACL)}
 }
 
+// defaultDACL is the descriptor Windows gives a new service, which the
+// supervisor keeps.
+const defaultDACL = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)"
+
 func canon(s string) string {
 	if s == "" {
-		return ""
+		s = defaultDACL
 	}
 	c, err := CanonDACL(s)
 	if err != nil {
@@ -56,6 +60,18 @@ func TestCompare(t *testing.T) {
 		tc.bend(&g)
 		if f := Compare(w, exe, g, CanonDACL); f != tc.field {
 			t.Errorf("want %s, got %q", tc.field, f)
+		}
+	}
+	sup := ws[0]
+	g := good(sup, exe)
+	g.DACL = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)"
+	if f := Compare(sup, exe, g, CanonDACL); f != "" {
+		t.Fatalf("the default supervisor descriptor differs in %q", f)
+	}
+	for _, bad := range []string{"D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;DC;;;IU)", "D:(A;;WD;;;WD)", "D:(A;;GA;;;AU)", "D:NO_ACCESS_CONTROL"} {
+		g.DACL = bad
+		if f := Compare(sup, exe, g, CanonDACL); f != FieldDACL {
+			t.Errorf("%s passed for the supervisor", bad)
 		}
 	}
 	if f := Compare(w, exe, good(w, exe), func(string) (string, error) { return "", errors.New("bad") }); f != FieldDACL {

@@ -48,6 +48,70 @@ func readFirewallRules() ([]FirewallRule, error) {
 	return out, nil
 }
 
+// firewallProfiles are the three profiles, by their registry key names and
+// the names a result shows.
+var firewallProfiles = [][2]string{{"DomainProfile", "Domain"}, {"StandardProfile", "Private"}, {"PublicProfile", "Public"}}
+
+// Group Policy settings win over local ones (WindowsFirewall policy keys).
+const (
+	firewallPolicyKey = `SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy`
+	firewallGPOKey    = `SOFTWARE\Policies\Microsoft\WindowsFirewall`
+)
+
+// firewallOff names a profile in which Windows Firewall is off, or in which
+// Group Policy tells it to ignore local rules (AllowLocalPolicyMerge 0), so
+// setup's block rules would not apply. Missing values mean the defaults: on,
+// local rules merged. Inbound block rules win over allow rules in Windows
+// Firewall, so an allow rule cannot override them.
+func firewallOff() (string, error) {
+	for _, p := range firewallProfiles {
+		gpoName := p[0]
+		if gpoName == "StandardProfile" {
+			gpoName = "PrivateProfile"
+		}
+		enabled, err := readDWORD(firewallGPOKey+`\`+gpoName, "EnableFirewall")
+		if err != nil {
+			return "", err
+		}
+		if enabled < 0 {
+			if enabled, err = readDWORD(firewallPolicyKey+`\`+p[0], "EnableFirewall"); err != nil {
+				return "", err
+			}
+		}
+		if enabled == 0 {
+			return p[1], nil
+		}
+		merge, err := readDWORD(firewallGPOKey+`\`+gpoName, "AllowLocalPolicyMerge")
+		if err != nil {
+			return "", err
+		}
+		if merge == 0 {
+			return p[1], nil
+		}
+	}
+	return "", nil
+}
+
+// readDWORD reads a DWORD under HKLM, or -1 when the key or value is absent.
+func readDWORD(path, name string) (int64, error) {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return -1, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	defer k.Close() //nolint:errcheck // nothing to do on failure
+	v, _, err := k.GetIntegerValue(name)
+	if errors.Is(err, registry.ErrNotExist) {
+		return -1, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return int64(v & 0xffffffff), nil // #nosec G115 -- a DWORD fits
+}
+
 // expandEnv expands %VAR% the way the firewall stores program paths.
 func expandEnv(s string) string {
 	if x, err := registry.ExpandString(s); err == nil {

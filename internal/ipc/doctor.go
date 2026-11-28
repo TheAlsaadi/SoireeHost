@@ -1,6 +1,7 @@
 package ipc
 
 import (
+	"maps"
 	"time"
 )
 
@@ -57,38 +58,40 @@ const (
 // (doctor.<check>.<reason>.title in the control panel's catalogue).
 const (
 	ReasonOK          = "ok"
-	ReasonTimeout     = "timeout"     // the check ran out of time
-	ReasonUnreadable  = "unreadable"  // the facts could not be read
-	ReasonUnavailable = "unavailable" // the worker that answers it is down
-	ReasonNotRunning  = "not_running" // svc.supervisor, svc.workers
-	ReasonNoAnswer    = "no_answer"   // svc.supervisor: running, pipe silent
-	ReasonRestarts    = "restarts"    // svc.workers
-	ReasonDiffers     = "differs"     // svc.identity, fs.acl, fw.block_rules
-	ReasonMissing     = "missing"     // fs.binaries, fw.block_rules, site.health (folder)
-	ReasonChanged     = "changed"     // fs.binaries
-	ReasonNoToken     = "no_token"    // tun.state
-	ReasonDown        = "down"        // tun.state
-	ReasonOffline     = "offline"     // tun.offline
-	ReasonPortClosed  = "port_closed" // site.health
-	ReasonExposed     = "exposed"     // site.exposure
-	ReasonIncomplete  = "incomplete"  // site.exposure
-	ReasonHeld        = "held"        // site.exposure: risky files that are never served
-	ReasonDetect      = "detect"      // prot.waf
-	ReasonOff         = "off"         // prot.waf, upd.health
-	ReasonOwnTraffic  = "blocking"    // prot.own_traffic
-	ReasonLAN         = "lan"         // prot.weakened
-	ReasonHeaders     = "headers"     // prot.weakened
-	ReasonListing     = "listing"     // prot.weakened
-	ReasonWellKnown   = "well_known"  // prot.weakened
-	ReasonFailed      = "failed"      // upd.health
-	ReasonInterrupted = "interrupted" // upd.health
-	ReasonStale       = "stale"       // upd.health
-	ReasonBroken      = "broken"      // audit.chain
-	ReasonInvalid     = "invalid"     // cfg.valid
-	ReasonRestored    = "restored"    // cfg.valid
-	ReasonLow         = "low"         // sys.disk
-	ReasonListed      = "listed"      // sys.outbound
-	ReasonNotChecked  = "not_checked" // the run's time ran out before the check started
+	ReasonTimeout     = "timeout"      // the check ran out of time
+	ReasonUnreadable  = "unreadable"   // the facts could not be read
+	ReasonUnavailable = "unavailable"  // the worker that answers it is down
+	ReasonNotRunning  = "not_running"  // svc.supervisor, svc.workers
+	ReasonNoAnswer    = "no_answer"    // svc.supervisor: running, pipe silent
+	ReasonRestarts    = "restarts"     // svc.workers
+	ReasonDiffers     = "differs"      // svc.identity, fs.acl, fw.block_rules
+	ReasonMissing     = "missing"      // fs.binaries, fw.block_rules, site.health (folder)
+	ReasonChanged     = "changed"      // fs.binaries
+	ReasonNoToken     = "no_token"     // tun.state
+	ReasonDown        = "down"         // tun.state
+	ReasonOffline     = "offline"      // tun.offline
+	ReasonPortClosed  = "port_closed"  // site.health
+	ReasonExposed     = "exposed"      // site.exposure
+	ReasonIncomplete  = "incomplete"   // site.exposure
+	ReasonHeld        = "held"         // site.exposure: risky files that are never served
+	ReasonDetect      = "detect"       // prot.waf
+	ReasonOff         = "off"          // prot.waf, upd.health
+	ReasonOwnTraffic  = "blocking"     // prot.own_traffic
+	ReasonLAN         = "lan"          // prot.weakened
+	ReasonHeaders     = "headers"      // prot.weakened
+	ReasonListing     = "listing"      // prot.weakened
+	ReasonWellKnown   = "well_known"   // prot.weakened
+	ReasonFailed      = "failed"       // upd.health
+	ReasonInterrupted = "interrupted"  // upd.health
+	ReasonStale       = "stale"        // upd.health
+	ReasonBroken      = "broken"       // audit.chain
+	ReasonInvalid     = "invalid"      // cfg.valid
+	ReasonRestored    = "restored"     // cfg.valid
+	ReasonLow         = "low"          // sys.disk
+	ReasonListed      = "listed"       // sys.outbound
+	ReasonNotChecked  = "not_checked"  // not looked at on purpose: a link Doctor does not follow
+	ReasonLANTarget   = "lan_target"   // site.health: an app on the LAN, which Doctor never dials
+	ReasonFirewallOff = "firewall_off" // fw.block_rules: Windows Firewall is off, or ignores local rules
 )
 
 // Doctor fix ids (ADR-0012 section 3, owner decisions 2 and 3). A fix is an
@@ -108,11 +111,11 @@ const (
 	FixOpenBackups    = "open_backups"
 )
 
-// DoctorFixMethods is Doctor's fix list: each fix id and the one existing
+// doctorFixMethods is Doctor's fix list: each fix id and the one existing
 // control method it calls ("" for Repair and the open-a-screen fixes, which
 // call none). The control panel refuses a fix that is not on this list, or
 // one whose method differs (ADR-0012 section 5).
-var DoctorFixMethods = map[string]string{
+var doctorFixMethods = map[string]string{
 	FixRepair:         "",
 	FixStopServing:    MethodSiteSetEnabled,
 	FixTurnOnBlocking: MethodSitePut,
@@ -128,7 +131,7 @@ var DoctorFixMethods = map[string]string{
 
 // Doctor result bounds (S-78).
 const (
-	MaxDoctorChecks   = 1536 // 16 checks, five of them per site (MaxSites 256)
+	MaxDoctorChecks   = 8*256 + 32 // 8 results per site at most (MaxSites 256), and the others
 	MaxDoctorParams   = 8
 	MaxDoctorParamLen = 256
 )
@@ -160,4 +163,17 @@ type DoctorFix struct {
 	Method string `json:"method,omitempty"`
 	SiteID string `json:"site_id,omitempty"`
 	RuleID int    `json:"rule_id,omitempty"`
+}
+
+// DoctorFixMethod returns the method a fix calls ("" for Repair and the fixes
+// that open a screen), and whether the fix is on Doctor's list. The list
+// cannot be changed from outside this package.
+func DoctorFixMethod(id string) (string, bool) {
+	m, ok := doctorFixMethods[id]
+	return m, ok
+}
+
+// DoctorFixes returns a copy of Doctor's fix list.
+func DoctorFixes() map[string]string {
+	return maps.Clone(doctorFixMethods)
 }

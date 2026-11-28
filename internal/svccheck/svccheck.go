@@ -86,6 +86,10 @@ func Compare(w Want, exe string, g Got, canonDACL func(string) (string, error)) 
 		if err != nil || want != g.DACL {
 			return FieldDACL
 		}
+	} else if !onlyAdminsChange(g.DACL) {
+		// the supervisor keeps the descriptor Windows gives a new service,
+		// so only who may change it is checked
+		return FieldDACL
 	}
 	return ""
 }
