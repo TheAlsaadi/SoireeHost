@@ -157,6 +157,15 @@ func ForceSDDL(path, sddl string) error {
 		return fmt.Errorf("opening %s to set permissions: %w", path, err)
 	}
 	defer windows.CloseHandle(h) //nolint:errcheck // nothing to do on failure
+	// checked on the handle, so a link swapped in after the caller looked is
+	// refused, not re-permissioned (sharp-edges finding SE7-8)
+	var fi windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &fi); err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+	if fi.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return fmt.Errorf("refusing to set permissions on %s: it is a link or junction", path)
+	}
 	// SetKernelObjectSecurity changes this object only. SetSecurityInfo would
 	// also re-apply inheritance to everything below it, opening each child
 	// without the restore privilege, and fail at the first child that

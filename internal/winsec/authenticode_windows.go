@@ -60,7 +60,7 @@ type cmsgSignerInfoHead struct {
 }
 
 // FileSignature checks the embedded Authenticode signature of the file open
-// as h (found at path). It never goes online: revocation is not checked and
+// as h (found at path; the caller opens it without write or delete sharing). It never goes online: revocation is not checked and
 // nothing is fetched, because the update check and the tunnel are the only
 // outbound connections SoiréeHost makes (S-42). A file with no signature is
 // neither Signed nor Valid; one whose signature does not verify (changed,
@@ -95,11 +95,31 @@ func FileSignature(path string, h windows.Handle) (Signature, error) {
 		// expired signature, or a chain not trusted here
 		return Signature{Signed: true}, nil
 	}
-	subject, issuer, err := signerName(p)
+	// the signer is read from the file h holds, not from wherever path leads
+	// by now: its real path cannot be redirected while h is open
+	// (sharp-edges finding S12V-3)
+	realPath, err := finalPath(h)
+	if err != nil {
+		return Signature{}, fmt.Errorf("resolving %s: %w", path, err)
+	}
+	subject, issuer, err := signerName(realPath)
 	if err != nil {
 		return Signature{}, fmt.Errorf("reading the signer of %s: %w", path, err)
 	}
 	return Signature{Signed: true, Valid: true, Subject: subject, Issuer: issuer}, nil
+}
+
+// finalPath is the real path of the file open as h, as a UTF-16 string.
+func finalPath(h windows.Handle) (*uint16, error) {
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], windows.MAX_LONG_PATH, 0)
+	if err != nil {
+		return nil, err
+	}
+	if int(n) >= len(buf) {
+		return nil, errors.New("the path is too long")
+	}
+	return &buf[0], nil
 }
 
 // signerName returns the display names of the certificate that signed the

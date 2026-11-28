@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows"
@@ -50,6 +51,39 @@ func TestRestoreFilesChecksKeptCopy(t *testing.T) {
 	}
 	if readFile(t, l.Exe()) != "running" || readFile(t, l.Exe()+prevSuffix) != "<missing>" {
 		t.Fatalf("not restored: %q", readFile(t, l.Exe()))
+	}
+}
+
+// Code review finding CR-7: a kept copy that cannot be checked now is worth
+// another try, so the journal stays; one that is the wrong version is not.
+func TestRetryRestore(t *testing.T) {
+	l := Layout{ProgramDir: t.TempDir()}
+	writeFile(t, l.Exe(), "new")
+	prev := l.Exe() + prevSuffix
+	writeFile(t, prev, "old")
+	if err := restoreFiles(l, strings.Repeat("0", 64)); err == nil || retryRestore(err) {
+		t.Fatalf("a kept copy of another version: %v", err)
+	}
+	old, err := fileHash(prev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := windows.UTF16PtrFromString(prev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// held open with no sharing, as a virus scanner may hold it
+	h, err := windows.CreateFile(p, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = restoreFiles(l, old)
+	_ = windows.CloseHandle(h)
+	if !retryRestore(err) {
+		t.Fatalf("a held kept copy: %v", err)
+	}
+	if err := restoreFiles(l, old); err != nil || retryRestore(err) {
+		t.Fatalf("the next try: %v", err)
 	}
 }
 

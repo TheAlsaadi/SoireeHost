@@ -86,8 +86,8 @@ func ScanExposure(root *os.Root, rules Rules, timeout time.Duration) ExposureRep
 // (sharp-edges finding SE7-2). Never-served names past their cap are left
 // out of the list; the walk goes on.
 const (
-	maxBlockedFindings = MaxFindings / 2
-	maxServedFindings  = MaxFindings - maxBlockedFindings
+	MaxBlockedFindings = MaxFindings / 2
+	maxServedFindings  = MaxFindings - MaxBlockedFindings
 )
 
 type scanner struct {
@@ -116,7 +116,7 @@ func (s *scanner) add(rel, kind string, served bool) {
 	if served {
 		s.served++
 	} else {
-		if s.blocked >= maxBlockedFindings {
+		if s.blocked >= MaxBlockedFindings {
 			return
 		}
 		s.blocked++

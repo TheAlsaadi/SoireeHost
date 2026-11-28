@@ -28,7 +28,8 @@ import (
 )
 
 // UpdateOptions configure the update check (ADR-0004). The zero value of
-// every field but Keys means the production default.
+// every field but Keys means the production default, and so does a time
+// below zero.
 type UpdateOptions struct {
 	// Keys are the trusted update-signing keys (update.Trusted in the
 	// service).
@@ -90,13 +91,13 @@ func newUpdater(dir, running string, o UpdateOptions, enabled func() bool, recor
 	if o.ManifestURL == "" {
 		o.ManifestURL = update.ManifestURL
 	}
-	if o.FirstDelay == 0 {
+	if o.FirstDelay <= 0 {
 		o.FirstDelay = 10 * time.Minute
 	}
-	if o.Interval == 0 {
+	if o.Interval <= 0 {
 		o.Interval = 24 * time.Hour
 	}
-	if o.Jitter == 0 {
+	if o.Jitter <= 0 {
 		o.Jitter = time.Hour
 	}
 	return &updater{

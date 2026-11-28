@@ -362,13 +362,20 @@ func (s *Supervisor) rollback(c winsec.Caller, p *ipc.RollbackParams) (any, *ipc
 	// is checked as when it is switched on; a folder that cannot be checked
 	// does not go live
 	exposed := 0
+	var warns []string
 	for _, site := range target.Config.Sites {
 		if site.Type != config.TypeStatic || !site.Enabled || s.alreadyLive(site) {
 			continue
 		}
 		d := map[string]string{}
-		if _, _, perr := s.exposureCheck(site, &w, d); perr != nil {
+		var sw weakenings
+		_, warn, perr := s.exposureCheck(site, &sw, d)
+		if perr != nil {
 			return nil, perr
+		}
+		w.addSite(site.ID, sw)
+		for _, text := range warn {
+			warns = append(warns, fmt.Sprintf("Site %q: %s", site.ID, text))
 		}
 		n, _ := strconv.Atoi(d["exposed"])
 		exposed += n
@@ -395,7 +402,8 @@ func (s *Supervisor) rollback(c winsec.Caller, p *ipc.RollbackParams) (any, *ipc
 		// the undone one (security review SR-2)
 		return s.withTunnel(nil, e)
 	}
-	return s.withTunnel(s.applyOrRestore(rec, prev))
+	res, e := s.applyOrRestore(rec, prev)
+	return s.withTunnel(withExposure(res, e, nil, warns))
 }
 
 // newLANTargets lists the local-network addresses next forwards to that cur
@@ -519,7 +527,7 @@ func (s *Supervisor) siteSetEnabled(c winsec.Caller, p *ipc.SiteEnabledParams) (
 	var w weakenings
 	var rep *sitecheck.ExposureReport
 	var warn []string
-	var scanned string
+	var scanned ipc.ScanRequest
 	if enabled {
 		cur, err := s.current()
 		if err != nil {
@@ -533,7 +541,7 @@ func (s *Supervisor) siteSetEnabled(c winsec.Caller, p *ipc.SiteEnabledParams) (
 				if rep, warn, perr = s.exposureCheck(site, &w, detail); perr != nil {
 					return nil, perr
 				}
-				scanned = site.Static.Root
+				scanned = scanRequestFor(site)
 			}
 		}
 	}
@@ -543,7 +551,7 @@ func (s *Supervisor) siteSetEnabled(c winsec.Caller, p *ipc.SiteEnabledParams) (
 			return ipc.Errorf(ipc.CodeNotFound, "There is no site %q.", id)
 		}
 		site := cfg.Sites[i]
-		if enabled && !site.Enabled && site.Type == config.TypeStatic && site.Static != nil && site.Static.Root != scanned {
+		if enabled && !site.Enabled && site.Type == config.TypeStatic && site.Static != nil && scanRequestFor(site) != scanned {
 			return ipc.Errorf(ipc.CodeUnavailable, "The site changed while its folder was being checked. Try again.")
 		}
 		q := *p

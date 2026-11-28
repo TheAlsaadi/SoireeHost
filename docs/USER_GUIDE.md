@@ -72,7 +72,7 @@ Each site has its own protection settings, shown in its details and changed with
 - **Upload limit:** 10 MB per request; larger uploads are refused.
 - **Security headers:** sent on every response, so browsers do not frame your site, guess file types or leak page addresses.
 
-The **Security** page shows what protects your PC and sites right now. The **Activity** page lists requests as they arrive, including those the firewall blocked; choose one to see why. Text from visitors is shown exactly as sent and never run.
+The **Security** page shows what protects your PC and sites right now. The **Activity** page lists requests as they arrive, including those the firewall blocked; choose one to see why. Text from visitors is shown exactly as sent and never run. Logs hide the values after `?` in an address but keep the path, so a secret that is part of the path, such as the code in a password-reset link, stays readable in the logs for up to 30 days.
 
 **Take everything offline** (at the top of the window, or in Settings) stops all tunnels at once, so no site can be reached from the internet. Switch it off to bring sites back.
 
