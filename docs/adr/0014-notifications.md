@@ -1,6 +1,6 @@
 # ADR-0014: Tray notifications
 
-**Status:** Proposed (design only; built after 1.0.0, in the roadmap order of plan section 9)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0 in the roadmap order of plan section 9, the toast spike of section 6 first)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -43,7 +43,7 @@ Facts looked up on 28 Nov 2026, to be confirmed again at build time (rule 4):
 
 The thresholds marked "measured" are set at build time and recorded here.
 
-| Category | Starts when | Default (decision 1) | Click opens |
+| Category | Starts when | Default (owner decision 1) | Click opens |
 | --- | --- | --- | --- |
 | Site down | An enabled site's health line reports a problem, or the web worker is stopped while it should run, for longer than a set time (measured; starting point 2 minutes) | On | The site |
 | Tunnel down | A tunnel that should run has no connection for longer than a set time (measured; starting point 2 minutes), or `repair_needed` | On | Sites, or Settings for Repair |
@@ -100,12 +100,11 @@ Windows may show a notification on the lock screen, keeps it in Notification Cen
 
 ### 7. Scheduled Doctor runs (decision 4)
 
-- If accepted, a switch "Check automatically once a day", **off by default**. The supervisor runs the same code as `doctor.run`, within the same limits, not during the grace period, and no more than once a day.
+- A switch "Check automatically once a day", **off by default** (owner decision 4). The supervisor runs the same code as `doctor.run`, within the same limits, not during the grace period, and no more than once a day.
 - It stays read-only: S-76 applies unchanged, nothing is fixed (S-77), and nothing runs elevated.
 - It notifies only for Problems that are new compared with the previous run (check id, reason and site), in one toast with a count. The previous set is kept in memory, so after a restart an old problem can be mentioned once more.
 - The switch is a supervisor setting, changed by a `Change` method with an audit entry. Turning it off needs no confirmation: it weakens no protection.
 - `svc.supervisor` stays the panel's own check.
-- If rejected, Doctor stays on demand and its category does not exist.
 
 ### 8. Settings and the tray
 
@@ -117,7 +116,7 @@ Windows may show a notification on the lock screen, keeps it in Notification Cen
 
 ### 9. Security requirements
 
-Proposed, to be added to plan section 5.4 and `docs/SECURITY_CHECKLIST.md` when accepted:
+Added to plan section 5.4 when the owner accepted them (28 Nov 2026), and to `docs/SECURITY_CHECKLIST.md` as planned:
 
 - **S-94** Notices are read-only, closed-set data. `notice.list` is `Read` and changes nothing; a notice holds only a kind, a state, times, a site id and counts, never a secret, a masked value or text from outside.
 - **S-95** A notification is safe to show on a locked screen. Its text comes from the catalogue plus, only if the user turned it on, the user's own site name rendered as text. It never holds paths, hostnames, addresses, links, user agents, rule messages, worker detail, the content of an approval request or secrets.
@@ -189,24 +188,24 @@ Acceptance checks:
 - Thresholds will need tuning; wrong ones cause noise, and noise gets notifications turned off.
 - Doctor (ADR-0012) is built first; MCP (ADR-0011) adds the approval category when it exists. This feature works without either.
 
-## Owner decisions (pending)
+## Owner decisions (28 Nov 2026)
 
-Each has a recommended answer.
+The owner accepted all nine recommendations ("Accept all (Recommended)", 28 Nov 2026):
 
-1. **What notifies by default.** Recommended: site down, tunnel down, update ready, update failed or rolled back, SoiréeHost problem and approval waiting on; attack burst off, because blocked requests are everyday internet noise. Other: everything on; or everything off until chosen.
-2. **Site names in the text.** Recommended: off by default, with a "Show site names" switch. Other: names on by default; never names.
-3. **Quiet hours.** Recommended: none of our own; Windows' Do not disturb already does this. Other: our own start and end time.
-4. **Scheduled Doctor runs.** Recommended: offer a once-a-day run, off by default. Other: on by default; or no scheduled runs.
-5. **When a problem ends.** Recommended: replace the old notification silently with "back to normal". Other: just remove it; or announce it with a new toast.
-6. **After install or the update that adds the feature.** Recommended: notifications on, with the defaults of decision 1, and one line saying where to change them. Other: off until turned on.
-7. **How toasts are made.** Recommended: our own small code, no new dependency, proven by a spike first, with the tray balloon as fallback. Other: the Wails notifications service with its extra library and registry entries.
-8. **After "Quit control panel".** Recommended: no notifications, and the old ones are removed. Other: keep a background process or a Windows activator so they still work.
-9. **S-94 to S-98.** Recommended: accept them into plan section 5.4.
+1. **What notifies by default:** site down, tunnel down, update ready, update failed or rolled back, SoiréeHost problem and approval waiting are on; attack burst is off, because blocked requests are everyday internet noise.
+2. **Site names in the text:** off by default, with a "Show site names" switch.
+3. **Quiet hours:** none of our own; Windows' Do not disturb does this.
+4. **Scheduled Doctor runs:** a once-a-day run is offered, off by default.
+5. **When a problem ends:** the old notification is replaced silently with "back to normal".
+6. **After install or the update that adds the feature:** notifications are on, with the defaults of decision 1, and one line says where to change them.
+7. **How toasts are made:** our own small code, no new dependency, proven by a spike first, with the tray balloon as fallback.
+8. **After "Quit control panel":** no notifications, and the old ones are removed.
+9. **S-94 to S-98** are accepted and added to plan section 5.4.
 
 ## Action items (at build time, after 1.0.0)
 
-1. [ ] The owner's answers, recorded here and in `docs/HISTORY.md`.
-2. [ ] The spike of section 6 in the VM, and the current Microsoft documentation (rule 4).
+1. [x] The owner's answers, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
+2. [ ] First of the build work: the spike of section 6 in the VM, and the current Microsoft documentation (rule 4).
 3. [ ] Measure the thresholds and record them here.
 4. [ ] `internal/supervisor` (notices, scheduled run), `internal/ipc` (`notice.list`, the two status fields), `internal/toast`, `internal/gui` (tray, settings), `internal/setup` (identity), frontend and catalogue, with the tests above.
 5. [ ] Rows for S-94 to S-98 in `docs/SECURITY_CHECKLIST.md`; a Notifications section in `docs/USER_GUIDE.md`.

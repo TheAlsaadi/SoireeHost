@@ -58,6 +58,11 @@ Last updated: 28 Nov 2026, Phase 7 Stage 4: all 23 fuzz targets, every one named
 | S-76 | Doctor checks read-only: no change, file, outside connection, process or elevation | After 1.0 | Written when Doctor is built (ADR-0012, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0012, accepted by the owner 28 Nov 2026) |
 | S-77 | Doctor fixes are existing calls or Repair, one at a time, confirmed (S-32) and audited; no weakening fix, no "fix all" | After 1.0 | Written when Doctor is built (ADR-0012, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0012, accepted by the owner 28 Nov 2026) |
 | S-78 | Doctor results are closed-set codes; no secret, masked value, pipe name or strangers' text; rendered as text | After 1.0 | Written when Doctor is built (ADR-0012, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0012, accepted by the owner 28 Nov 2026) |
+| S-94 | Notices are read-only closed-set data through `notice.list`; no secret, masked value or outside text | After 1.0 | Written when notifications are built (ADR-0014, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0014, accepted by the owner 28 Nov 2026) |
+| S-95 | Notification text is safe on a locked screen: catalogue text, plus the user's own site name only if turned on | After 1.0 | Written when notifications are built (ADR-0014, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0014, accepted by the owner 28 Nov 2026) |
+| S-96 | A notification never performs or approves anything; a click only opens the panel at a closed-set screen; no URI scheme or launchable command | After 1.0 | Written when notifications are built (ADR-0014, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0014, accepted by the owner 28 Nov 2026) |
+| S-97 | No new port, connection, push service, remote content, process or elevated path beyond setup writing the app identity | After 1.0 | Written when notifications are built (ADR-0014, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0014, accepted by the owner 28 Nov 2026) |
+| S-98 | Notifications are bounded: capped list, debounce, dedup, toast caps; a scheduled Doctor run is read-only and fixes nothing | After 1.0 | Written when notifications are built (ADR-0014, "Tests and acceptance checks") | Planned, post-1.0 (ADR-0014, accepted by the owner 28 Nov 2026) |
 
 ## 5.5 Secrets, config and privacy
 

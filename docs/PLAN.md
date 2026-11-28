@@ -212,6 +212,14 @@ Doctor (after 1.0, ADR-0012, accepted by the owner 28 Nov 2026). These take the 
 - **S-77** Every Doctor fix is an existing control call or the existing Repair, chosen one at a time by the user. It shows what it will do before it runs, takes the normal S-32 confirmation when it weakens, and writes the normal audit entry. Doctor offers no fix that weakens a protection, and no "fix all".
 - **S-78** Doctor results are closed-set codes with bounded parameters. They never contain a secret, a masked value, a pipe name or strangers' log text, and the control panel renders every parameter as text.
 
+Tray notifications (after 1.0, ADR-0014, accepted by the owner 28 Nov 2026):
+
+- **S-94** Notices are read-only, closed-set data. `notice.list` is `Read` and changes nothing; a notice holds only a kind, a state, times, a site id and counts, never a secret, a masked value or text from outside.
+- **S-95** A notification is safe to show on a locked screen. Its text comes from the catalogue plus, only if the user turned it on, the user's own site name rendered as text. It never holds paths, hostnames, addresses, links, user agents, rule messages, worker detail, the content of an approval request or secrets.
+- **S-96** A notification never performs or approves anything. It has no buttons or inputs; a click only opens the control panel at a screen from a closed set. No URI scheme is registered and no command line can be started through a notification.
+- **S-97** Notifications add no port, outbound connection, push service, remote content, child process or elevated code path beyond setup writing the app's identity. Only elevated setup writes that identity.
+- **S-98** The number of notifications is bounded whatever visitors or hosted apps do: notices are held in a bounded list, conditions are debounced and deduplicated, and toasts are capped. A scheduled Doctor run is read-only and fixes nothing.
+
 ### 5.5 Secrets, config and privacy
 
 - **S-40** Secrets are encrypted with DPAPI under the service account. They never appear in config, logs, crash output or backups.
