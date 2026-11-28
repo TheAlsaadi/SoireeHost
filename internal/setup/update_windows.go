@@ -645,22 +645,23 @@ func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) erro
 	_ = writeJournal(l, j)
 	stopServices()
 	var errs []error
-	if err := restoreFiles(l, j.OldHash); err != nil {
-		errs = append(errs, err)
-		if retryRestore(err) {
-			// the old settings go back only with the old files, and the
-			// journal stays at rolling_back, so the next Repair tries again
-			// (code review finding CR-7)
-			if err := startSupervisor(); err != nil {
-				errs = append(errs, err)
-			}
-			return rollbackResult(j.To, cause, errs)
-		}
+	restoreErr := restoreFiles(l, j.OldHash)
+	if restoreErr != nil {
+		errs = append(errs, restoreErr)
 	}
 	// a supervisor the service manager started before the files went back
 	// runs the version being undone
 	if !keepStopped(servicesRunning, stopServices) {
 		errs = append(errs, errors.New("a SoiréeHost service started again and did not stop"))
+	}
+	if retryRestore(restoreErr) {
+		// the old settings go back only with the old files, and the
+		// journal stays at rolling_back, so the next Repair tries again
+		// (code review finding CR-7)
+		if err := startSupervisor(); err != nil {
+			errs = append(errs, err)
+		}
+		return rollbackResult(j.To, cause, errs)
 	}
 	if err := restoreConfig(l); err != nil {
 		errs = append(errs, err)
