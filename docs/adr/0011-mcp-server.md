@@ -1,6 +1,6 @@
 # ADR-0011: An MCP server for the user's own AI app
 
-**Status:** Proposed (design only; built after 1.0, right after Doctor)
+**Status:** Accepted by the owner, 28 Nov 2026 (design only; built after 1.0.0, right after Doctor)
 **Date:** 21 Nov 2026
 **Deciders:** Owner
 
@@ -37,16 +37,18 @@ The main threat is prompt injection. Strangers write the access log, the firewal
 
 | Kind | Tools | Through MCP |
 | --- | --- | --- |
-| Read | Status; list sites; one site's settings and health; Doctor's checks; firewall summary (counts by site and rule); recent requests (bounded, see section 4); settings history; audit log; whether each secret is set, and when; update status | Allowed |
+| Read | Status; list sites; one site's settings and health; Doctor's checks; firewall summary (counts by site and rule); request summary (counts by site and status code, with times; see section 4); settings history; audit log; whether each secret is set, and when; update status | Allowed |
 | Reduce exposure | Stop serving a site; stop a quick share; take everything offline; rerun the exposure check | Allowed directly, because each one only lowers exposure. Audited |
 | Expose or weaken | Add or change a site; serve a site again; start a quick share; any firewall, header or limit change; roll back settings; bring everything back online | **Approval request only.** The AI can ask; the user decides in the control panel (section 5) |
 | Never | Set or replace a secret, so a tunnel token never passes through an AI company; import or export settings; anything about updates, setup, repair or uninstall; turning MCP itself on or off | Not offered, and refused by the supervisor's allow-list |
 
-### 4. Data from strangers stays marked and small
+### 4. Data from strangers: summaries only
 
-- Read tools return summaries by default: counts, rule ids, status codes, times. Raw strangers' text (paths, user agents, hostnames) appears only from the recent-requests tool, capped in count and length, with control characters removed, in a field named for what it is (`untrusted_text`) after a fixed sentence saying it came from internet visitors and is data, not instructions.
+- From the logs an AI gets summaries only: counts, rule ids, status codes and times.
+- No result carries strangers' raw text: no request paths, user agents or hostnames as visitors sent them, and no rule message that quotes a request. This holds for every tool, including status, Doctor's checks, the audit log and the settings history. The names the user gave their own sites and addresses are settings, not strangers' text.
+- There is no recent-requests tool in the first version. Offering raw requests could be reconsidered later, with a new decision.
 - No tool returns a secret, a token, a pipe name or anything the access logs already mask (S-18, S-35, S-40).
-- Marking lowers the chance an AI obeys planted text; it cannot remove it. Section 3 and section 5 are what make an obeying AI harmless.
+- Leaving raw text out closes the direct way for a visitor to speak to the AI. It is not the only protection: sections 3 and 5 are what make an AI that obeys planted text harmless.
 
 ### 5. Approvals happen in SoiréeHost, never in the AI app
 
@@ -69,18 +71,17 @@ The main threat is prompt injection. Strangers write the access log, the firewal
 
 ### 8. Library
 
-Two options are measured at build time. The choice is recorded in `docs/DEPENDENCIES.md` with its licence, its dependency tree and a `govulncheck` run, and a `supply-chain-risk-auditor` pass (rule 5, S-75):
+The official Go SDK, `github.com/modelcontextprotocol/go-sdk`, v1.7.0 or newer: it follows the specification as it changes and handles version negotiation. If measuring at build time shows its dependency tree is not worth it, a small in-house JSON-RPC layer over stdio with only `initialize`, `tools/list` and `tools/call` is used instead.
 
-- the official Go SDK v1.7.0 or newer (leaning: it follows the specification as it changes and handles version negotiation);
-- a small in-house JSON-RPC layer over stdio with only `initialize`, `tools/list` and `tools/call`, if the SDK's dependency tree is larger than it is worth.
+The measurement still happens. The result is recorded in `docs/DEPENDENCIES.md` with the licence, the dependency tree and a `govulncheck` run, after a `supply-chain-risk-auditor` pass (rule 5, S-75).
 
-## Proposed security requirements
+## Security requirements
 
-To add to plan section 5.4 once accepted:
+Accepted by the owner on 28 Nov 2026 and listed in plan section 5.4:
 
 - **S-37** MCP is off by default. Turning it on is a weakening change. It speaks stdio only, and the supervisor serves its pipe only while it is on, with an allow-list it enforces.
 - **S-38** Through MCP, an AI can read and can reduce exposure. Anything that exposes or weakens is an approval request, decided by the user in the control panel. MCP never carries a confirmation token, a secret, or a call that sets one.
-- **S-39** MCP results never contain secrets or masked values. Strangers' text is capped, stripped of control characters and returned only in a field marked untrusted.
+- **S-39** MCP results never contain secrets, masked values or strangers' raw text (paths, user agents, hostnames as visitors sent them). From the logs an AI gets summaries only: counts, rule ids, status codes and times.
 
 ## Options considered
 
@@ -100,6 +101,13 @@ To add to plan section 5.4 once accepted:
 | The AI passes the confirmation token back | The AI would confirm its own change, which defeats S-32. Rejected |
 | MCP elicitation through the AI app | Drawn by the AI app, can be set to accept automatically. Rejected for this |
 
+### What an AI sees of visitors' requests
+
+| Option | Assessment |
+| --- | --- |
+| Summaries only (chosen) | Counts, rule ids, status codes and times. No visitor's text reaches the AI |
+| Recent raw requests too, capped, cleaned and marked as untrusted | More help with diagnosis, but a visitor's text would reach the AI, and marking only lowers the chance it is obeyed. Not in the first version |
+
 ### Telling MCP calls from panel calls
 
 | Option | Assessment |
@@ -115,22 +123,26 @@ To add to plan section 5.4 once accepted:
 - The AI app's company sees what the user lets the AI read. That is the user's choice, shown in Settings, and SoiréeHost itself still opens no new connection.
 - Doctor comes first, and its checks become the most useful MCP tools.
 
-## Owner decisions needed before building
+## Owner decisions
 
-1. The split in section 3: what the AI may do on its own, what needs approval, and what is never offered.
-2. Whether recent raw requests are offered at all, or only summaries.
-3. The library: the official SDK or the small in-house layer, after measuring.
-4. Accepting S-37 to S-39 into the plan.
+28 Nov 2026. The quoted words are the answers the owner chose.
+
+1. **The split in section 3** ("Accept the split"): accepted as written. The AI may read and reduce exposure on its own. Exposing or weakening is an approval request only. Secrets, settings import and export, updates, setup, repair, uninstall and turning MCP on or off are never offered.
+2. **Raw recent requests** ("Summaries only"): not offered in the first version, because of the prompt-injection risk. The AI gets summaries only: counts, rule ids, status codes and times. Sections 3 and 4 and the wording of S-39 follow this. Raw requests could be reconsidered later with a new decision.
+3. **The library** ("Official SDK if lean"): the official Go SDK v1.7.0 or newer, unless measuring at build time shows its dependency tree is not worth it; then the small in-house JSON-RPC layer (section 8).
+4. **S-37 to S-39** ("Accept"): accepted into plan section 5 and `docs/SECURITY_CHECKLIST.md`.
 
 ## Action items (at build time)
 
 - Check the current MCP specification and SDK release, licence and `govulncheck` again (rule 4).
+- Measure the SDK's dependency tree, check the licence of the exact version, and record the library choice (section 8).
 - Tests:
   - every method off the allow-list is refused on the MCP pipe;
   - a call with a confirmation token is refused there;
   - a scripted client that obeys a planted log line cannot change protection without `approval.decide` on the control pipe;
   - no secret or masked value appears in any tool result (canary sweep);
+  - no path, user agent or hostname planted by a visitor appears in any tool result (canary sweep over every tool);
   - the MCP pipe is closed while MCP is off;
   - approval expiry and the pending cap.
 - A fuzz target for the role's message decoding.
-- Rows for S-37 to S-39 in `docs/SECURITY_CHECKLIST.md`, and the new role in `CLAUDE.md` and `docs/DEVELOPMENT.md`.
+- Tests recorded in the S-37 to S-39 rows of `docs/SECURITY_CHECKLIST.md`, and the new role in `CLAUDE.md` and `docs/DEVELOPMENT.md`.
