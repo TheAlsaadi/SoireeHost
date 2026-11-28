@@ -8,6 +8,7 @@
   import Activity from "./screens/Activity.svelte";
   import Security from "./screens/Security.svelte";
   import Backups from "./screens/Backups.svelte";
+  import Doctor from "./screens/Doctor.svelte";
   import Settings from "./screens/Settings.svelte";
   import FirstRun from "./screens/FirstRun.svelte";
   import SetupWindow from "./screens/SetupWindow.svelte";
@@ -88,6 +89,8 @@
         <Activity />
       {:else if screen === "security"}
         <Security {go} />
+      {:else if screen === "doctor"}
+        <Doctor {go} />
       {:else if screen === "backups"}
         <Backups />
       {:else}

@@ -183,5 +183,22 @@ export function fakeApi(): Api {
     },
     openInstalled: async () => {},
     closeSetup: async () => {},
+    doctorLocal: async () => [
+      { id: "svc.supervisor", group: "services", state: "ok", reason: "ok" },
+      { id: "svc.identity", group: "services", state: "ok", reason: "ok" },
+    ],
+    doctorRun: async () => ({
+      started: new Date().toISOString(),
+      duration_ms: 12,
+      checks: [
+        { id: "svc.workers", group: "services", state: "ok", reason: "ok", params: { role: "web" } },
+        { id: "fw.block_rules", group: "firewall", state: "problem", reason: "missing", params: { rule: "SoireeHost block inbound cloudflared.exe" }, fix: { id: "repair" } },
+        { id: "tun.state", group: "tunnel", state: "problem", reason: "no_token", fix: { id: "open_token" } },
+        { id: "site.health", group: "sites", state: "problem", reason: "port_closed", params: { site: "budget", name: "Budget tracker", port: "3000" }, fix: { id: "open_site", site_id: "budget" } },
+        { id: "prot.waf", group: "protection", state: "note", reason: "detect", params: { site: "notes-api", name: "Notes API" }, fix: { id: "turn_on_blocking", method: "site.put", site_id: "notes-api" } },
+        { id: "upd.health", group: "updates", state: "ok", reason: "ok" },
+        { id: "sys.disk", group: "system", state: "ok", reason: "ok", params: { free_mb: "48213" } },
+      ],
+    }),
   };
 }

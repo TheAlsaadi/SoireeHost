@@ -11,6 +11,7 @@
     { id: "sites", icon: "sites", label: "nav.sites" },
     { id: "activity", icon: "activity", label: "nav.activity" },
     { id: "security", icon: "security", label: "nav.security" },
+    { id: "doctor", icon: "search", label: "nav.doctor" },
     { id: "backups", icon: "backups", label: "nav.backups" },
     { id: "settings", icon: "settings", label: "nav.settings" },
   ];
