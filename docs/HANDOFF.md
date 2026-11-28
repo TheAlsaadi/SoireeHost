@@ -222,7 +222,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
 5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
 6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026); build after 1.0.0. MCP server accepted; build after Doctor, after 1.0.0 (`docs/adr/0011-mcp-server.md`). Tailscale Funnel: ADR-0013 proposed; owner decisions pending; build after 1.0.0 (`docs/adr/0013-tailscale-funnel.md`).
+7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026); build after 1.0.0. MCP server accepted; build after Doctor, after 1.0.0 (`docs/adr/0011-mcp-server.md`). Tailscale Funnel accepted (owner decisions of 28 Nov 2026); build after 1.0.0 (`docs/adr/0013-tailscale-funnel.md`).
 
 ## 5. Owner decisions on record
 

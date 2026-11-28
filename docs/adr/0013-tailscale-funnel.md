@@ -1,6 +1,6 @@
 # ADR-0013: Permanent free address through Tailscale Funnel
 
-**Status:** Proposed (design only; built after 1.0.0, third item on the roadmap after 1.0)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0, third item on the roadmap after 1.0)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -280,7 +280,7 @@ Both can run at the same time, for the same site or different ones.
 
 ### 10. Security requirements S-79 to S-83
 
-Proposed for plan section 5 (a new "Tailscale Funnel (after 1.0)" block in 5.1), to be added when the owner accepts them:
+Added to plan section 5.1 (a "Tailscale Funnel (after 1.0)" block) when the owner accepted them (28 Nov 2026):
 
 - **S-79** The funnel role runs `tsnet` in its own process under its own virtual service account, confined like the other workers, with no child process, no TUN or Wintun driver and no administrator rights. It is built without log upload, the port mapper, SSH, Taildrop, client updates, the web client and debug handlers. It opens no listener and no UDP socket in Windows, and its only Funnel listener is Funnel-only, so no tailnet device reaches it.
 - **S-80** Funnel traffic reaches the web worker only through its dedicated loopback Funnel listener. Its only route is the node's `ts.net` hostname, which runs the site's full handler chain (path rules, firewall, limits, headers, logging). It requires a PROXY v2 header from loopback for the client address and drops every forwarded-for header, `CF-Connecting-IP` included. The exposure check runs before a site goes on Funnel.
@@ -396,32 +396,33 @@ The login link means SoiréeHost never holds a Tailscale credential. An auth key
   - more than one site (ports 8443 and 10000, or a second node);
   - Funnel's terms at every `tsnet` upgrade.
 
-## Owner decisions (to be asked)
+## Owner decisions (28 Nov 2026)
 
-Each has a recommended option; nothing is decided until the owner answers.
+The owner accepted all thirteen recommendations ("Accept all (Recommended)", 28 Nov 2026). Each line below is the option chosen; the other options listed when the decisions were asked stay in the pull request 53 history.
 
-1. **Where `tsnet` runs.** (a) Its own role and service account, `SoireeHostFunnel` (**recommended**); (b) inside the tunnel launcher; (c) the Tailscale Windows client instead of `tsnet`.
-2. **How the user signs in.** (a) The login link shown in the panel, with a one-off auth key as a fallback (**recommended**); (b) the login link only; (c) the auth key only. OAuth clients and tags are refused in every option.
-3. **Tailscale key expiry (180 days by default).** (a) Leave the tailnet's setting alone, show the date, warn 14 days ahead, and explain in the guide how to turn expiry off for this device (**recommended**); (b) tell the user to turn expiry off during setup.
-4. **Transport.** (a) DERP only, no UDP socket at all, outbound TCP 443 only (**recommended**); (b) direct UDP allowed, relying on the inbound block rule.
-5. **Outbound firewall rules for the funnel service.** (a) Setup adds the two block rules (all UDP, all TCP except port 443) (**recommended**); (b) no outbound rules.
-6. **How many sites on Funnel.** (a) One site on port 443 in the first version (**recommended**); (b) up to three, on 443, 8443 and 10000 (addresses with port numbers).
-7. **The node's name.** (a) Fixed `soireehost`, so the address never shows the PC's name (**recommended**); (b) the PC's name; (c) a name the user types, validated as a DNS label.
-8. **Visitor address.** (a) The role sends a PROXY v2 header and the worker trusts it from loopback only (**recommended**); (b) no visitor address (all Funnel visitors share one rate-limit bucket).
-9. **Sign-out.** (a) Log the node out and delete its state, and tell the user to remove the device in the admin console (**recommended**); (b) keep the state for a later sign-in.
-10. **Free-plan terms in the panel.** (a) The confirmation and the guide say Funnel is beta, speed-limited, and for non-commercial use on the free plan (**recommended**); (b) only the guide says so.
-11. **Funnel and quick share together.** (a) Independent: both may run at once (**recommended**); (b) one or the other.
-12. **Certificate keys.** `tsnet` writes the TLS certificate key and the ACME account key as plain files in its folder (outside Kubernetes it ignores a custom state store for them). (a) Accept folder-ACL protection for those files as a recorded exception, and ask Tailscale upstream to store certificates in the state store on every platform (**recommended**); (b) do not build Funnel until upstream changes that.
-13. **Security requirements.** Accept S-79 to S-83 into plan section 5, and amend S-42 to list Funnel as a third outbound connection (**recommended**).
+1. **Where `tsnet` runs:** its own role and service account, `SoireeHostFunnel`, not the tunnel launcher and not the Tailscale Windows client.
+2. **How the user signs in:** the login link shown in the panel, with a one-off auth key as a fallback. OAuth clients and tags are refused.
+3. **Tailscale key expiry:** SoiréeHost leaves the tailnet's setting alone, shows the date, warns 14 days ahead, and the guide explains how to turn expiry off for this device.
+4. **Transport:** DERP only, no UDP socket at all, outbound TCP 443 only.
+5. **Outbound firewall rules:** setup adds the two block rules for the funnel service (all UDP, all TCP except port 443).
+6. **How many sites:** one site on port 443 in the first version.
+7. **The node's name:** fixed `soireehost`, so the address never shows the PC's name.
+8. **Visitor address:** the role sends a PROXY v2 header and the worker trusts it from loopback only.
+9. **Sign-out:** the node is logged out and its state deleted, and the user is told to remove the device in the admin console.
+10. **Free-plan terms:** the confirmation and the guide both say Funnel is beta, speed-limited, and for non-commercial use on the free plan.
+11. **Funnel and quick share:** independent; both may run at once.
+12. **Certificate keys:** folder-ACL protection for the plain certificate and ACME account key files is accepted as a recorded exception, and Tailscale is to be asked upstream to keep certificates in the state store on every platform.
+13. **Security requirements:** S-79 to S-83 accepted into plan section 5.1, and S-42 amended to list Funnel as a third outbound connection.
 
 ## Action items (at build time, after 1.0.0 and after Doctor and the MCP server)
 
-1. [ ] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md`; status to Accepted.
-2. [ ] Re-check every fact in Context: the newest `tsnet` release, Funnel's terms and limits, the free plan, the knobs and feature tags (rule 4).
-3. [ ] Confirm that `tsnet` reports the visitor's address (not the relay's) on Funnel connections, and that the DERP-only knob carries Funnel; report to the owner if either fails.
-4. [ ] `supply-chain-risk-auditor` pass, `govulncheck`, and the `docs/DEPENDENCIES.md` row (S-75); measure binary growth and the role's memory.
-5. [ ] `internal/funnel` (role, state store, byte copier, scrubber), `internal/ipc` (role messages), `internal/config` (block and own port), `internal/worker` (Funnel server), `internal/supervisor` (methods, plan, status), `internal/setup` (service, folder, firewall rules), with the tests above.
-6. [ ] Panel: the sign-in card, the Funnel switch on a site, the confirmation and status, with the static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:accessibility-review`).
-7. [ ] Rows for S-79 to S-83 in `docs/SECURITY_CHECKLIST.md`; plan section 4's folder table; `docs/THREAT_MODEL.md` (Tailscale as a trusted party); `docs/USER_GUIDE.md` gets a Funnel section.
-8. [ ] The live check in the owner's VM, recorded.
-9. [ ] `code-review` at `high` and `security-review` before merging; ships as an ordinary signed update.
+1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026); status Accepted.
+2. [ ] Ask Tailscale upstream (an issue on `tailscale/tailscale`) to keep `tsnet`'s certificates in a custom state store on every platform (decision 12).
+3. [ ] Re-check every fact in Context: the newest `tsnet` release, Funnel's terms and limits, the free plan, the knobs and feature tags (rule 4).
+4. [ ] Confirm that `tsnet` reports the visitor's address (not the relay's) on Funnel connections, and that the DERP-only knob carries Funnel; report to the owner if either fails.
+5. [ ] `supply-chain-risk-auditor` pass, `govulncheck`, and the `docs/DEPENDENCIES.md` row (S-75); measure binary growth and the role's memory.
+6. [ ] `internal/funnel` (role, state store, byte copier, scrubber), `internal/ipc` (role messages), `internal/config` (block and own port), `internal/worker` (Funnel server), `internal/supervisor` (methods, plan, status), `internal/setup` (service, folder, firewall rules), with the tests above.
+7. [ ] Panel: the sign-in card, the Funnel switch on a site, the confirmation and status, with the static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:accessibility-review`).
+8. [ ] Rows for S-79 to S-83 in `docs/SECURITY_CHECKLIST.md`; plan section 4's folder table; `docs/THREAT_MODEL.md` (Tailscale as a trusted party); `docs/USER_GUIDE.md` gets a Funnel section.
+9. [ ] The live check in the owner's VM, recorded.
+10. [ ] `code-review` at `high` and `security-review` before merging; ships as an ordinary signed update.
