@@ -290,7 +290,7 @@ Found or recorded while the candidate's code was frozen. Do these once `v1.0.0-r
    - Record the release in `docs/HISTORY.md`.
 4. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`.
 5. **`v1.0.0`**, once the candidate has run without problems (owner decision, 21 Nov 2026). Use the same checklist. This time "On a VM running the previous release" applies: install rc.1 in the VM, then check that the update to 1.0.0 is found and installed with one prompt, and that the settings are kept (S-64).
-6. **After 1.0:** the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor ADR proposed (`docs/adr/0012-doctor.md`), waiting on owner decisions; build only after 1.0.0.
+6. **After 1.0:** the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026); build after 1.0.0.
 
 ## Working arrangements the new account should know
 

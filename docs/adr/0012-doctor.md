@@ -1,6 +1,6 @@
 # ADR-0012: Doctor, fixed checks with plain answers and confirmed fixes
 
-**Status:** Proposed (design only; built after 1.0.0, first item on the roadmap after 1.0)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0, first item on the roadmap after 1.0)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -81,7 +81,7 @@ Not checked, on purpose:
 ### 3. Which checks get a fix
 
 - **A fix that only lowers exposure or restores a protection** gets a button: stop serving a site, turn blocking on, turn the update check on, go back to how setup left the system (Repair). These are what setup or the user already chose, put back.
-- **A fix that would weaken a protection is not offered as a button.** For example, the firewall blocking a site's own traffic: the cure is Detect only, Off or a rule exclusion, all of which weaken the site. Doctor explains and opens the site's firewall setting; the user makes the change there, with its normal confirmation. This is decision 3; the alternative is a button that goes through the S-32 token.
+- **A fix that would weaken a protection is not offered as a button.** For example, the firewall blocking a site's own traffic: the cure is Detect only, Off or a rule exclusion, all of which weaken the site. Doctor explains and opens the site's firewall setting; the user makes the change there, with its normal confirmation. Owner decision 3 (28 Nov 2026).
 - **Explain only** where no safe automatic step exists: a broken audit chain, a failing worker, low disk space, a tunnel down because the network is down.
 - **"Go online"** exposes sites again. It is offered only because the offline switch is the user's own choice and the panel already offers it; it shows the panel's normal confirmation like any other Doctor fix.
 - There is **no "Fix all"**. Each fix is one call the user chose.
@@ -118,7 +118,7 @@ Not checked, on purpose:
 - **Results are closed-set data.** A result is the check id, the state, a closed-set reason code, a few named parameters, and the fix as a method name plus parameters from a fixed list. The supervisor writes no sentences into it. Parameters that come from outside are the names the panel already shows (site names, folder paths, hostnames, rule ids) and the DR-6 detail; the panel renders them as text through `VisibleText` (S-34). Free text from strangers, such as paths and user agents from the logs, is never put in a result: `prot.own_traffic` reports a rule id and counts.
 - **The fix list is fixed in the supervisor.** The panel accepts a fix only if its method is on Doctor's fix list, and then calls it as it would from the screen it belongs to. A result naming another method is shown as "Could not check".
 
-Proposed security requirements, to add to plan section 5.4 once accepted. They take the numbers after the highest in the plan (S-75); S-37 to S-39 are proposed for MCP in ADR-0011.
+Security requirements, added to plan section 5.4 when the owner accepted them (28 Nov 2026). They take the numbers after the highest in the plan (S-75); S-37 to S-39 are proposed for MCP in ADR-0011.
 
 - **S-76** Doctor's checks are read-only. `doctor.run` changes nothing, writes no file, opens no connection beyond loopback checks of the user's own configured ports, starts no process, and needs no rights beyond those of the role running it. No Doctor check runs elevated.
 - **S-77** Every Doctor fix is an existing control call or the existing Repair, chosen one at a time by the user. It shows what it will do before it runs, takes the normal S-32 confirmation when it weakens, and writes the normal audit entry. Doctor offers no fix that weakens a protection, and no "fix all".
@@ -136,9 +136,9 @@ S-76 and S-77 also cover the MCP server's use of Doctor (ADR-0011): its "Doctor'
 
 ### 7. The control panel
 
-- **Where:** a Doctor screen in the left rail, between Security and Backups (decision 5; the alternative is a section at the top of Security). The status line gets a link "Doctor found N problems" after a run with problems.
+- **Where:** a Doctor screen in the left rail, between Security and Backups (owner decision 5, 28 Nov 2026). The status line gets a link "Doctor found N problems" after a run with problems.
 - **Layout:** a summary line ("2 problems, 1 note, last checked 14:02"), a "Check again" button, then the groups of section 2 in order. Each row has a state icon and the state word (never colour alone), the title, the body, the Details toggle and at most one fix button. OK rows are folded into "12 checks passed" per group, opened on click.
-- **When it runs:** when the screen opens and when the user presses "Check again" (decision 1 covers anything more).
+- **When it runs:** when the screen opens and when the user presses "Check again", nothing else (owner decision 1, 28 Nov 2026).
 - **While a fix runs:** the row shows progress; afterwards Doctor runs that one check's group again and shows the new state. A declined confirmation leaves the row as it was.
 - **Design rules:** the existing tokens, Fluent icons and components (plan section 7, ADR-0009); keyboard reachable, with the screen reader told the result count when a run finishes; checked with `design:accessibility-review`.
 - The owner approves the static screen before it is wired up, as in Phase 5.
@@ -157,7 +157,7 @@ Unit and integration (supervisor and ipc):
   - a live folder with a planted `.env`;
   - a full test volume, or the check fed a low free-space figure.
 - A run against a tree where every check fails changes nothing: the config revision, the audit log, the folder descriptors and the files under the data root are byte-identical afterwards (S-76).
-- Every fix in the fix list maps to an existing method. A weakening one returns `confirmation_required` when called without a token, and every fix writes its audit entry (S-77). A test fails if the fix list gains a method marked `Weakening` in the policy table, unless decision 3 has gone the other way.
+- Every fix in the fix list maps to an existing method. A weakening one returns `confirmation_required` when called without a token, and every fix writes its audit entry (S-77). A test fails if the fix list gains a method marked `Weakening` in the policy table (owner decision 3).
 - A canary sweep: secrets, the tunnel token as stored, pipe names and planted strangers' text (a user agent and a path in the access and firewall logs) never appear in a `doctor.run` result (S-78).
 - The time limit: a check that hangs gives Could not check, and the run returns within the limit. Two concurrent calls share one run.
 - No outbound connection: in the CI isolation job, a run with the network captured shows connections only to loopback.
@@ -213,7 +213,7 @@ Acceptance checks for the feature:
 
 | Option | Assessment |
 | --- | --- |
-| On demand (recommended for the first version) | Simple; nothing runs unless the user looks |
+| On demand (chosen) | Simple; nothing runs unless the user looks |
 | Also on a schedule, in the background | Catches drift sooner, but its findings need somewhere to go. That is the notifications feature (roadmap item 4), so it fits better there |
 
 ## Consequences
@@ -223,19 +223,21 @@ Acceptance checks for the feature:
 - Doctor's checks become the most useful read tool for the MCP server (ADR-0011) and the source of notifications (roadmap item 4).
 - Some heuristics (worker restarts, a tunnel with no connection, the firewall blocking a site's own traffic, low disk) need thresholds; wrong ones cause false alarms, so they are measured at build time and can be tuned in later updates.
 
-## Open decisions for the owner
+## Owner decisions (28 Nov 2026)
 
-1. **When Doctor runs.** Recommended: on demand only (when the Doctor screen opens and on "Check again"), with scheduled checks added together with notifications (roadmap item 4). Alternative: also a quiet run at every supervisor start, shown in the status line.
-2. **Which fixes get a button.** Recommended: the list in section 3 (Repair, stop serving, turn blocking on, turn the update check on, check for updates now, go online), all of them only lowering exposure or restoring what setup or the user chose.
-3. **Weakening fixes.** Recommended: never a Doctor button. For example, when the firewall blocks a site's own traffic, Doctor explains and opens the site's firewall setting, and the user changes it there with the usual confirmation. Alternative: a button that goes through the S-32 token.
-4. **The tray.** Recommended: nothing in the tray for now; tray messages come with notifications (roadmap item 4). Alternative: a mark on the tray icon while the last run found a problem.
-5. **Where it lives in the panel.** Recommended: its own Doctor screen in the left rail, between Security and Backups. Alternative: a section at the top of the Security screen.
-6. **A shareable report.** Recommended: none in the first version. If wanted later: "Copy summary" with check ids and states only, and no site names, paths, hostnames, addresses or log text, so it is safe to paste into a public GitHub issue. Alternative: a full report with names, marked private.
-7. **Accepting S-76 to S-78** into plan section 5.4.
+The owner accepted all seven recommendations ("Accept all (Recommended)", 28 Nov 2026):
+
+1. **When Doctor runs:** on demand only, when the Doctor screen opens and on "Check again". Scheduled checks come with notifications (roadmap item 4).
+2. **Which fixes get a button:** the list in section 3 (Repair, stop serving, turn blocking on, turn the update check on, check for updates now, go online), all of them only lowering exposure or restoring what setup or the user chose.
+3. **Weakening fixes:** never a Doctor button. For example, when the firewall blocks a site's own traffic, Doctor explains and opens the site's firewall setting, and the user changes it there with the usual confirmation.
+4. **The tray:** nothing in the tray for now; tray messages come with notifications (roadmap item 4).
+5. **Where it lives in the panel:** its own Doctor screen in the left rail, between Security and Backups.
+6. **A shareable report:** none in the first version. If one is added later, it is "Copy summary" with check ids and states only, and no site names, paths, hostnames, addresses or log text, so it is safe to paste into a public GitHub issue.
+7. **S-76 to S-78** are accepted and added to plan section 5.4.
 
 ## Action items (at build time, after 1.0.0)
 
-1. [ ] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md`.
+1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
 2. [ ] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here.
 3. [ ] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md`.
 4. [ ] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above.
