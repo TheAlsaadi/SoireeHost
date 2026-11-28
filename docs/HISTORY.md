@@ -221,3 +221,4 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
 - Integration of pull requests 40, 39, 41 and 44 (28 Nov 2026), branch `after-rc1-integration`, to be merged after the `v1.0.0-rc.1` tag. Two places needed more than keeping both sides:
   - `winsec`: the link refusal of pull request 44 (SE7-8) moved into `applyDescriptor`, the writer that pull request 40 made `ForceSDDL` and `ForceSDDLUnlessLinked` share;
   - `setup` `rollback`: the stopped-services check of pull request 41 (UPD-1) now also runs before the early return of pull request 44 (CR-7), so a supervisor the service manager started meanwhile does not keep running the version being undone.
+  - One test race showed in CI run 46159799035: `waitRestored` looked for the `config.restored` entry as soon as the restored revision was saved, before the entry is written (the audit anchor of SE-13 makes that write slower). The helper now waits for the entry; the program is unchanged.
