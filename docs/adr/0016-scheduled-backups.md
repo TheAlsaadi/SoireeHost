@@ -1,12 +1,12 @@
 # ADR-0016: Scheduled backups of settings and site folders, with confirmed restore
 
-**Status:** Proposed (owner decisions pending; design only, built after 1.0.0)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0)
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
 ## Context
 
-Scheduled backups are on the roadmap after 1.0 (plan section 9, owner decisions of 17 and 21 Nov 2026): backups "of settings and site folders to a folder the user picks, keeping the last few copies. Secrets are never included (S-40); restoring is a weakening action (S-32); the supervisor needs read access to site folders."
+Scheduled backups are on the roadmap after 1.0 (plan section 9, owner decisions of 17 and 21 Nov 2026), worded when this record was written as backups "of settings and site folders to a folder the user picks, keeping the last few copies. Secrets are never included (S-40); restoring is a weakening action (S-32); the supervisor needs read access to site folders."
 
 What exists today:
 
@@ -33,7 +33,7 @@ Two points in the roadmap text conflict with these, and this record proposes alt
 | --- | --- | --- |
 | Settings (`config.Config`, as `config.export` returns it) | Always | With the revision, the app version and the time |
 | Static site folders | Only those the owner chooses, one by one | Off by default |
-| Files in those folders under an S-12 never-serve name, or that the exposure check identifies as a private key or environment file | No | Counted and listed in the backup's report, so the owner knows to keep them elsewhere (owner decision 5) |
+| Files in those folders under an S-12 never-serve name, or that the exposure check identifies as a private key or environment file | No | Counted and listed in the backup's report, so the owner knows to keep them elsewhere (owner decision 5, 28 Nov 2026) |
 
 **Never included, encrypted or not (S-40):** the tunnel token and any other stored secret (including a later Funnel sign-in key and site password hashes), DPAPI blobs, the backup keys in the clear, pipe names, `control-users.json`. Also not included: access, firewall and audit logs (the audit chain is evidence, not something to restore), downloaded updates, program files, and the data of proxied apps. Proxy sites keep their data in the app's own folders and databases, which SoiréeHost does not know; the screen says so plainly.
 
@@ -70,7 +70,7 @@ Static sites arrive switched off, and each is checked for exposed files when swi
 ### 3. Where backups go
 
 - **Always:** the protected local folder. This protects against mistakes and a damaged config, not against a failed or stolen disk; the screen says so.
-- **Optionally:** one folder the owner picks for a second copy (another drive, a network share, or a synced folder such as OneDrive) (owner decision 3). The path is a per-user preference of the control panel, not a supervisor setting. The tray reads each finished archive from the supervisor through the control pipe and writes it there as the user: to a `.partial` name, flushed, hashed against the supervisor's value, then renamed. It deletes only files it recognises as this installation's own backups, beyond the retention count.
+- **Optionally:** one folder the owner picks for a second copy (another drive, a network share, or a synced folder such as OneDrive) (owner decision 3, 28 Nov 2026). The path is a per-user preference of the control panel, not a supervisor setting. The tray reads each finished archive from the supervisor through the control pipe and writes it there as the user: to a `.partial` name, flushed, hashed against the supervisor's value, then renamed. It deletes only files it recognises as this installation's own backups, beyond the retention count.
 - The consequence: the second copy is made while the owner is signed in. Missed copies are made at the next sign-in, and the screen shows the date of the newest second copy.
 - **No archive leaves the protected folder unencrypted.** The supervisor refuses to hand one out until a passphrase is set, and then hands out only encrypted ones (S-102). A synced folder sends the file to a provider and to every device on that account; encryption is what keeps site data and settings private there. File names carry only the date and a random part.
 - The chosen folder's permissions are the user's business and are not changed. If it lies inside a published site folder, the panel refuses it.
@@ -80,7 +80,7 @@ Static sites arrive switched off, and each is checked for exposed files when swi
 - **One file per backup**, `soireehost-<UTC time>-<random>.shbackup`: a small fixed header (magic, format version, flags, the wrapped key bundle when there is one), a payload, and an authentication tag over everything before it.
 - **Payload:** a tar stream (`archive/tar`) of `config.json`, the site files under `sites/<site id>/`, and a manifest naming every entry with its size and SHA-256, plus the omissions. Only regular files; no links, devices or extended records that change names.
 - **Authentication:** HMAC-SHA-256 with a random key made on first use and kept in the secrets store. It is checked over the whole file **before any byte is parsed**. A plain hash would catch damage but not a rewritten file.
-- **Encryption** (when a passphrase is set, for every archive, local ones included): the payload is encrypted to a key whose public half is enough to make backups; the private half and the HMAC key form the key bundle, kept in the secrets store and also stored in each header wrapped by the passphrase (a slow, salted key derivation). The recommended building block is the `age` format and library (owner decision 8), subject to S-75. The tag covers the ciphertext.
+- **Encryption** (when a passphrase is set, for every archive, local ones included): the payload is encrypted to a key whose public half is enough to make backups; the private half and the HMAC key form the key bundle, kept in the secrets store and also stored in each header wrapped by the passphrase (a slow, salted key derivation). The recommended building block is the `age` format and library (owner decision 8, 28 Nov 2026), subject to S-75. The tag covers the ciphertext.
 - **The passphrase** is set like a secret: write-only (S-35), never stored, at least 12 characters, typed twice, redacted wherever its type could be printed. Changing it needs confirmation; older backups still open with the old one. **A lost passphrase means a backup cannot be opened on another PC**, and the screen says this before saving it.
 - **A tampered or foreign file** is refused with a plain reason. On this PC the stored key must verify it; otherwise the panel asks for its passphrase, which unwraps that file's bundle and verifies it. A passphrase proves the file was made by someone who has it, nothing more, so a restore still passes every check below.
 - **A verified archive is still untrusted input:** strict decoding, caps on header size, entry count, entry size, total size and path length, names checked with `sitecheck.NamePath`, entries not in the manifest refused, and fuzz targets for the header, the manifest and the extractor. The settings inside pass `config` validation again (S-41).
@@ -88,7 +88,7 @@ Static sites arrive switched off, and each is checked for exposed files when swi
 ### 5. Schedule and retention
 
 - **When:** once a day while backups are on, at a time the supervisor picks (default 03:00 local), and on "Back up now". If the PC was off, one run starts a few minutes after the supervisor does. Never two at once; a run has a time limit (measured at build time).
-- **Settings are on by default** (local copy only); site folders and the second copy are off until chosen (owner decision 6).
+- **Settings are on by default** (local copy only); site folders and the second copy are off until chosen (owner decision 6, 28 Nov 2026).
 - **Nothing new, nothing written:** if the settings and every file are unchanged (compared with the last manifest by name, size and hash), the run is recorded as checked and no copy is made.
 - **Retention:** the newest 7 backups. The newest complete one is never deleted to make room, and an old one is deleted only after the new one has been written, flushed, read back and verified.
 - A backup with omissions counts as made, is shown as such, and does not push out the last complete one.
@@ -99,7 +99,7 @@ Static sites arrive switched off, and each is checked for exposed files when swi
 - Before a run, the size is estimated from the chosen folders; a run that would break either limit does not start, and one that reaches a limit midway stops and removes its `.partial` file. Leftovers are removed at start.
 - If one backup cannot fit under the cap, the screen says which sites are largest. Older backups beyond the retention rule are never deleted to squeeze it in.
 - **Doctor (ADR-0012):** `sys.disk` is unchanged. One check is added, `backup.health`: Problem when the last run failed or no backup has been made for several days while on; Note when backups are off, no second copy exists, or the last one had omissions. Fix: "Back up now". It stays read-only and uses closed-set codes (S-76 to S-78).
-- **Notifications (ADR-0014):** one kind is added, "backup failed" (including "not enough space"), through ADR-0014's list, settings and throttling; it carries a closed-set code and no path (owner decision 9).
+- **Notifications (ADR-0014):** one kind is added, "backup failed" (including "not enough space"), through ADR-0014's list, settings and throttling; it carries a closed-set code and no path (owner decision 9, 28 Nov 2026).
 - **MCP (ADR-0011):** at most the backup status (times, results, sizes) is readable. Reading, making a second copy, restoring, deleting and the passphrase are never offered.
 
 ### 7. Restore
@@ -127,9 +127,9 @@ No method accepts a path or a command (S-31). The backup settings live in the su
 
 The Backups screen keeps Export, Import and Earlier versions, and gains: backups on or off, the list with date, size, contents and state, "Back up now", the site folders to include, the second-copy folder, the passphrase, and Restore on each row. All text from catalogue keys, outside text through `VisibleText` (S-34). The owner approves the static screen before it is wired up.
 
-## Security requirements (proposed)
+## Security requirements
 
-Added to the plan's section 5.5 and `docs/SECURITY_CHECKLIST.md` only when the owner accepts them.
+Accepted by the owner on 28 Nov 2026 and added to the plan's section 5.5 and to `docs/SECURITY_CHECKLIST.md` as planned.
 
 - **S-99** A backup holds only the settings and the files of the site folders the owner chose. It never holds a secret, a DPAPI blob, an unwrapped backup key, a pipe name or a log, and it leaves out never-serve names, private keys and environment files, reporting each omission.
 - **S-100** Site files are read only by an unprivileged role of its own, which can read only the chosen folders, follows no link out of them, cannot read secrets or settings, writes no file and opens no network connection. No service writes to a user-chosen path, and no control method accepts one.
@@ -203,24 +203,26 @@ Full copies are chosen: simple to verify and restore, and static sites are usual
 - A passphrase the owner must keep; the app cannot recover it.
 - Large folders or tight limits mean failed runs; limits and times need measuring.
 - Proxied apps' data is not covered. A later app runner (ADR-0017) might name data folders; that needs its own decision.
-- The roadmap's wording in plan section 9 ("the supervisor needs read access to site folders") changes if decision 2 is accepted.
+- The roadmap's wording in plan section 9 ("the supervisor needs read access to site folders") changes with decision 2 (updated 28 Nov 2026).
 
-## Owner decisions needed
+## Owner decisions (28 Nov 2026)
 
-1. **Site folders:** include them at all in the first version? *Recommended: yes, chosen site by site, off by default. The alternative is settings only first, which needs no new service.*
-2. **Who reads site files:** *Recommended: a new, locked-down backup service. Alternatives: the supervisor (fewer parts, weaker separation).*
-3. **A second copy outside the protected folder** (other drive, network share, OneDrive or similar): *Recommended: allow one folder, copied by the tray while you are signed in, always encrypted.*
-4. **Passphrase and encryption:** *Recommended: required before any copy leaves the PC's protected folder; once set, local backups are encrypted too. A lost passphrase cannot be recovered.*
-5. **Secret-looking files in site folders** (`.env`, private keys, `.git` and the other never-served names): *Recommended: leave them out and list them. The alternative, including them only in encrypted backups, saves more but puts credentials in every copy.*
-6. **Schedule and retention:** *Recommended: daily, keep 7, "Back up now" button; settings backups on by default, everything else off.*
-7. **Space limit:** *Recommended: 2 GB for local backups by default, adjustable, and never filling the disk below a floor measured at build time.*
-8. **Encryption library:** *Recommended: `age` (free, open source), if its licence and dependency audit pass at build time; otherwise the standard library.*
-9. **Notifications:** *Recommended: a "backup failed" notification, on by default.*
-10. **S-99 to S-103:** *Recommended: accept them.*
+The owner accepted all ten recommendations ("Accept all (Recommended)", 28 Nov 2026), including that a lost passphrase cannot be recovered:
+
+1. **Site folders:** included in the first version, chosen site by site, off by default.
+2. **Who reads site files:** a new, locked-down backup service.
+3. **Second copy:** one folder outside the protected folder (another drive, a network share, OneDrive or similar), copied by the tray while the owner is signed in, always encrypted.
+4. **Passphrase and encryption:** a passphrase is required before any copy leaves the protected folder; once set, local backups are encrypted too. A lost passphrase cannot be recovered.
+5. **Secret-looking files in site folders** (`.env`, private keys, `.git` and the other never-served names): left out and listed.
+6. **Schedule and retention:** daily, keeping 7, with a "Back up now" button; settings backups on by default, everything else off.
+7. **Space limit:** 2 GB for local backups by default, adjustable, and never filling the disk below a floor measured at build time.
+8. **Encryption library:** `age`, if its licence and dependency audit pass at build time; otherwise the standard library.
+9. **Notifications:** a "backup failed" notification, on by default.
+10. **S-99 to S-103:** accepted.
 
 ## Action items (at build time, after 1.0.0)
 
-1. [ ] The owner's answers, recorded here and in `docs/HISTORY.md`; S-IDs into the plan and checklist.
+1. [x] The owner's answers, recorded here and in `docs/HISTORY.md`; S-IDs into the plan and checklist (28 Nov 2026).
 2. [ ] Check how an update creates the new folder and service (ADR-0010), and the settings field's effect on update rollback.
 3. [ ] Check and audit the encryption building block (rules 4, 5, S-75).
 4. [ ] Measure time limits, free-space floor, entry and size caps.
