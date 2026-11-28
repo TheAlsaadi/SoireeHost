@@ -177,7 +177,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 
 ## 4. After the tag
 
-1. **Merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
+1. **Preferred route: merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
 
    ```powershell
    gh pr ready 45
@@ -191,7 +191,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    gh pr merge 45 --auto --merge
    ```
 
-   If 45 cannot be used, merge the four drafts one at a time in the order 40, 39, 41, 44, and redo the two code changes pull request 45 describes.
+   **Fallback only, if 45 cannot be used:** merge the four drafts one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
 2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
 3. Ask the owner (record each answer in `docs/HISTORY.md`):
    - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
