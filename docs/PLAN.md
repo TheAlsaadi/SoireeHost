@@ -200,6 +200,18 @@ If part of S-21 cannot be made to work with Caddy or cloudflared, keep everythin
 - **S-35** Secrets are write-only from the control panel. It can set or replace a token and see when it was set, never read it back.
 - **S-36** The audit log is append-only and each entry carries the hash of the previous one.
 
+MCP server (after 1.0, ADR-0011, accepted by the owner 28 Nov 2026):
+
+- **S-37** MCP is off by default. Turning it on is a weakening change. It speaks stdio only, and the supervisor serves its pipe only while it is on, with an allow-list it enforces.
+- **S-38** Through MCP, an AI can read and can reduce exposure. Anything that exposes or weakens is an approval request, decided by the user in the control panel. MCP never carries a confirmation token, a secret, or a call that sets one.
+- **S-39** MCP results never contain secrets, masked values or strangers' raw text (paths, user agents, hostnames as visitors sent them). From the logs an AI gets summaries only: counts, rule ids, status codes and times.
+
+Doctor (after 1.0, ADR-0012, accepted by the owner 28 Nov 2026). These take the numbers after S-75 because S-37 to S-39 belong to the MCP server (ADR-0011):
+
+- **S-76** Doctor's checks are read-only. `doctor.run` changes nothing, writes no file, opens no connection beyond loopback checks of the user's own configured ports, starts no process, and needs no rights beyond those of the role running it. No Doctor check runs elevated.
+- **S-77** Every Doctor fix is an existing control call or the existing Repair, chosen one at a time by the user. It shows what it will do before it runs, takes the normal S-32 confirmation when it weakens, and writes the normal audit entry. Doctor offers no fix that weakens a protection, and no "fix all".
+- **S-78** Doctor results are closed-set codes with bounded parameters. They never contain a secret, a masked value, a pipe name or strangers' log text, and the control panel renders every parameter as text.
+
 ### 5.5 Secrets, config and privacy
 
 - **S-40** Secrets are encrypted with DPAPI under the service account. They never appear in config, logs, crash output or backups.
@@ -448,7 +460,7 @@ Done when:
 After 1.0, in this order (owner decisions, 17 and 21 Nov 2026). Each item gets its own decision record and the owner's decisions before any code, the same way the phases do, and ships as an ordinary signed update:
 
 1. **Doctor.** Checks across the whole app that name a problem in plain words and offer a fix, building on each site's health line: an app port not answering, the tunnel down, a changed `cloudflared.exe`, the firewall blocking a site's own traffic, risky files found by the exposure check. A fix goes through the same confirmations as the rest of the panel (S-32). No AI: the owner dropped an AI assistant (17 Nov 2026).
-2. **MCP server for the user's own AI app** (owner decision, 21 Nov 2026). A `soireehost.exe mcp` role that speaks MCP over stdio only, never a port, through its own pipe whose methods the supervisor limits to an allow-list. Off by default; turning it on is a weakening change. The AI can read status, Doctor's checks and log summaries, and can take things offline; anything that exposes or weakens is only a request the user approves in the control panel; secrets, imports, updates and setup are never offered. Design in ADR-0011 (Proposed), with S-37 to S-39 proposed.
+2. **MCP server for the user's own AI app** (owner decision, 21 Nov 2026). A `soireehost.exe mcp` role that speaks MCP over stdio only, never a port, through its own pipe whose methods the supervisor limits to an allow-list. Off by default; turning it on is a weakening change. The AI can read status, Doctor's checks and log summaries, and can take things offline; anything that exposes or weakens is only a request the user approves in the control panel; secrets, imports, updates and setup are never offered. Design in ADR-0011 (accepted by the owner 28 Nov 2026), with S-37 to S-39 in section 5.4; built after Doctor, after 1.0.0.
 3. **Permanent free address through Tailscale Funnel.** A stable `ts.net` address without buying a domain (section 12, Domain). A new role like the tunnel launcher, using Tailscale's embedded Go library (`tsnet`) and forwarding to the web worker on loopback, so the firewall still sees every request. To settle first: a third outbound connection (S-42), Funnel-only so no other tailnet device reaches it (S-01), the Tailscale sign-in key stored like the tunnel token (S-40), the dependency audit (S-75), and Funnel's current bandwidth limits and free-plan terms.
 4. **Windows notifications** for site down, tunnel down, attack spike and update ready, shown by the tray, which receives them from the supervisor; the user picks which, and repeats are throttled.
 5. **Password-protected sites.** A free way to keep a site private without a domain for Cloudflare Access. Only a strong password hash is stored, encrypted, never on disk where the web worker can read it; the per-client rate limit slows guessing, and access logs already drop the `Authorization` header (S-18). To settle: the browser's own prompt or a login page.

@@ -72,26 +72,45 @@ One small pull request: the soak result (dates, availability, peak memory per ro
 
 **Needs: a passed soak and the owner's go-ahead.** The standing go-ahead does not cover a release, and only the owner may create `v*` tags.
 
-### Which commit (the owner decides)
+### Which commit: the tip of `main` (owner, 28 Nov 2026)
 
-Owner decision, 28 Nov 2026: **ship rc.1 exactly as soaked.** The soaked build is `03f57bb`. Checked on 28 Nov 2026 with:
+Owner decision, 28 Nov 2026 ("Tag main's tip"): **`v1.0.0-rc.1` is tagged on the tip of `main` at tag time, not on the soaked `03f57bb`,** so it ships with SE-03 fixed. This replaces the earlier wording "ship rc.1 exactly as soaked" for the choice of commit. The condition: the only program change since `03f57bb` is the SE-03 move, the removal of the uncalled `SetFolderSDDL`.
+
+**Do not merge pull request 45, or any of 39, 40, 41, 44, before the tag.**
+
+Run this before tagging:
+
+```powershell
+git fetch origin
+```
 
 ```powershell
 git diff --stat 03f57bb origin/main -- ':!docs' ':!*_test.go' ':!.github'
 ```
 
-Result at `49f662a`: **more than docs and tests changed**, 7 files: `.claude/` (2), `CLAUDE.md`, `build/check-coverage.ps1`, `internal/testutil/leak.go` (test helper), `internal/winsec/winsectest/fixture_windows.go` (test-only package), and `internal/winsec/acl_windows.go`. The last is program code: pull request 35 removed `SetFolderSDDL`, which no program code called (SE-03).
+The only program code it may show is the SE-03 move: `internal/winsec/acl_windows.go` (`SetFolderSDDL` removed, nothing added) and the test-only package `internal/winsec/winsectest/`. The command also lists four files that are not part of the program. At `b741d0b` (28 Nov 2026) the whole list was these 7 files:
 
-- **Tag `03f57bb` (matches the decision to the letter, recommended).** CI, CodeQL and the Release dry run passed on it. SE-03 (High) is then still in the tagged source, though nothing calls it: the owner must accept that against the checklist item "No high-severity finding is open", and the release notes need a sentence saying so.
-- **Tag the tip of `main`.** SE-03 is fixed, but this commit was not soaked. Its only program change is the removal of that uncalled function.
+| File | What it is |
+| --- | --- |
+| `internal/winsec/acl_windows.go` | SE-03: removal only |
+| `internal/winsec/winsectest/fixture_windows.go` | SE-03: test-only package |
+| `internal/testutil/leak.go` | test helper, imported only by tests |
+| `build/check-coverage.ps1` | run by CI only |
+| `CLAUDE.md` | notes for Claude sessions |
+| `.claude/skills/soireehost-conventions/SKILL.md` | notes for Claude sessions |
+| `.claude/skills/soireehost-conventions/references/windows-security.md` | notes for Claude sessions |
 
-Run the `git diff` again before tagging. If any further program code shows, do not tag the tip. Never tag a commit that holds pull request 45 or any of 39, 40, 41, 44.
+**If any other file appears, or one of these has changed again, stop and ask the owner.** To see the program change itself:
+
+```powershell
+git diff 03f57bb origin/main -- internal/winsec/acl_windows.go
+```
 
 ### Checklist items left (`docs/RELEASE_CHECKLIST.md`)
 
-1. Tick the first "Before tagging" item: CI green on the chosen commit (for `03f57bb`: CI run 46008274968, CodeQL run 46008275016).
+1. Tick the first "Before tagging" item: CI and CodeQL green on the commit being tagged.
 2. Look again at the Dependabot, code-scanning and secret-scanning pages on the day.
-3. Settle "No high-severity finding is open" for the chosen commit (above).
+3. Run the commit check above. "No high-severity finding is open" holds on the tip of `main`, which has the SE-03 fix.
 4. All of "Before publishing the draft" (the update item starts with the second release) and "Publish". Decide the rollback triggers before publishing.
 5. "After publishing": the first two items cannot hold for a candidate, because `releases/latest` skips pre-releases. An rc.1 install's update check reports "Could not reach GitHub" until 1.0.0, as the release notes say. Record the release in `docs/HISTORY.md`.
 
@@ -107,10 +126,10 @@ git switch main
 git pull --ff-only
 ```
 
-Set the commit the owner chose (`git rev-parse origin/main` for the tip):
+Take the tip of `main`, after the commit check above:
 
 ```powershell
-$sha = git rev-parse 03f57bb
+$sha = git rev-parse origin/main
 ```
 
 ```powershell
@@ -177,7 +196,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 
 ## 4. After the tag
 
-1. **Merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
+1. **Preferred route: merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
 
    ```powershell
    gh pr ready 45
@@ -191,7 +210,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    gh pr merge 45 --auto --merge
    ```
 
-   If 45 cannot be used, merge the four drafts one at a time in the order 40, 39, 41, 44, and redo the two code changes pull request 45 describes.
+   **Fallback only, if 45 cannot be used:** merge the four drafts one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
 2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
 3. Ask the owner (record each answer in `docs/HISTORY.md`):
    - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
@@ -203,14 +222,15 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
 5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
 6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code.
+7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026); build after 1.0.0. MCP server accepted; build after Doctor, after 1.0.0 (`docs/adr/0011-mcp-server.md`).
 
 ## 5. Owner decisions on record
 
 All decisions are in `docs/HISTORY.md`. The ones that bind the steps above:
 
 - 21 Nov 2026: soak in the VM, long fuzz in CI, private vulnerability reports, `1.0.0-rc.1` as a pre-release, no paid audit, S-17 (Cloudflare Access) out of scope for 1.0.
-- 28 Nov 2026: rc.1 ships exactly as soaked; SE-02, SE-04, SE-06, SE-08, SE-09, SE-13, SE-15, UPD-1 and the Low findings are fixed after the tag, before 1.0.0. The seven Medium findings and UPD-1 are known issues in the rc.1 notes.
+- 28 Nov 2026: `v1.0.0-rc.1` is tagged on the tip of `main` at tag time, so it has the SE-03 fix, provided that is the only program change since the soaked `03f57bb` (section 3).
+- 28 Nov 2026: rc.1 takes no other fix; SE-02, SE-04, SE-06, SE-08, SE-09, SE-13, SE-15, UPD-1 and the Low findings are fixed after the tag, before 1.0.0. The seven Medium findings and UPD-1 are known issues in the rc.1 notes.
 
 ## 6. How to work here
 
