@@ -238,9 +238,43 @@ The owner accepted all seven recommendations ("Accept all (Recommended)", 28 Nov
 ## Action items (at build time, after 1.0.0)
 
 1. [x] The owner's answers to the decisions above, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
-2. [ ] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here.
-3. [ ] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md`.
-4. [ ] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above.
+2. [x] Measure the thresholds (worker restarts, tunnel without connections, own-traffic blocks, disk space, run time limit) and record them here (see "Build-time notes").
+3. [x] Choose how `fw.block_rules` reads the rules without a child process and, if possible, without a new dependency. Any dependency goes through rule 5 and `docs/DEPENDENCIES.md` (the registry rule store; no dependency).
+4. [x] `internal/supervisor` (Doctor checks), `internal/ipc` (`doctor.run` and its types), `internal/gui` (binding and the `svc.supervisor` check), and the frontend screen and catalogue keys, with the tests above (draft pull request 56).
 5. [ ] The static screen to the owner for approval (`frontend-design`, `design:ux-copy`, `design:design-critique`, `design:accessibility-review`).
 6. [ ] Rows for S-76 to S-78 in `docs/SECURITY_CHECKLIST.md`; `docs/USER_GUIDE.md` gets a Doctor section.
 7. [ ] `code-review` at `high` and `security-review` before merging; ships as an ordinary signed update.
+
+## Build-time notes (28 Nov 2026, draft pull request 56)
+
+Built before 1.0.0 as a held draft on the branch of pull request 45, at the owner's request; it merges only after 1.0.0 is released.
+
+### Thresholds
+
+The owner's PC was busy with the 72-hour soak, so only the run time could be measured; the others are conservative starting values, to be tuned from the VM check and real use.
+
+| Threshold | Value | Why |
+| --- | --- | --- |
+| Whole run | 10 s | Measured: a full run against a test supervisor with one live static site takes about 5 ms (`TestDoctorRunFindsPlantedEnv`). The limit is far above that; it bounds a slow disk or a large exposure re-scan. |
+| Each check | 3 s | The exposure re-scan instead gets what is left of the run. Sites are re-scanned one after another; a site the run has no time for is "Could not check" (timeout). |
+| One caller | one new run every 5 s | A call sooner gets the last result. A call while a run is going waits for it and gets its result. The panel waits out the gap before it re-runs a group after a fix. |
+| Worker restarts | more than 3 in the last hour | The back-off doubles from 1 s to 1 minute, so a worker that keeps failing restarts far more often than this; a single crash and recovery does not count. The last 16 restart times are kept. |
+| Tunnel without a connection | 5 minutes | cloudflared reconnects within seconds normally; the check judges only the token tunnel. |
+| Firewall blocking the site's own traffic | one rule, at least 20 blocked requests from at least 5 different addresses, and at least 25% of the site's requests, in the last 24 hours | Reads at most 4 pages (2,000 events) of the firewall log and of the access log through their existing readers. A rule hit from one address is an attacker, not the site's visitors. |
+| Free disk space | 1 GB | Logs are capped (S-18); below 1 GB the cause is elsewhere on the drive. |
+| No update check | 3 days while the daily check is on | |
+
+### Choices made at build time
+
+- **`fw.block_rules` reads the firewall's local rule store in the registry** (`HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`). Users may read it (`KR` for `BUILTIN\Users`, measured on Windows 11 on 28 Nov 2026). There is no child process and no new dependency. A rule passes only if it is enabled, inbound and Block. It must carry no field that narrows it (a port, an address, a protocol, a service), cover every profile, and name the installed program; `%VAR%` in the path is expanded. A parser for the rule strings has a fuzz target (`FuzzParseFirewallRule`). If the supervisor's account cannot read the key, the result is "Could not check".
+- **`svc.identity` runs in the control panel, not in the supervisor** (section 4 placed it in the supervisor). The worker services' descriptor (`WorkerServiceSDDL`, S-20) gives the supervisor start, stop and query-status only, so it cannot read their configuration or descriptor. Interactive users have query-config and read-control on all three services, so the panel can read them as the signed-in user, without elevation (`internal/svccheck`). Giving the supervisor these rights would mean changing an S-20 descriptor, so it was not done. The comparison has no safety decision in it: it only reports, and Repair is the fix.
+- **`site.exposure` has a Note besides the Problem.** Served files that look like secrets are a Problem, with "Stop serving" as the fix. Risky files that the path rules never serve, such as `.env`, are a Note ("held"): the site's own screen already lists them as a warning. Results carry a count, never the file names.
+- **The fix-list test.** `site.put`, `site.set_enabled` and `update.set_check` are `Weakening` in the policy table, because some of their calls weaken. Doctor calls each only in the direction that restores a protection, so the test checks the fix calls themselves. Called with the fix's own parameters and no token, each goes through without `confirmation_required` and writes its audit entry. A second check fails if the fix list gains a method other than the six of owner decision 2.
+- **The rail icon** is the existing magnifier ("search") from the Fluent set already in the panel, until the owner approves the static screen and an icon of its own (action item 5).
+- **`sys.outbound`** is always OK ("listed"); the panel points to the connections list in Settings instead of copying it.
+
+### Not done yet
+
+- The owner's approval of the static screen, then of the wired one (action item 5).
+- The installed-system tests (tag `e2e`) and the no-outbound capture in the CI isolation job. The unit tests check that only loopback addresses are dialled.
+- `code-review` at `high` and `security-review` before merging (action item 7); `differential-review` ran on the draft.
