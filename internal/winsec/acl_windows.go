@@ -268,7 +268,7 @@ func ForceSDDL(path, sddl string) error {
 		return err
 	}
 	defer windows.CloseHandle(h) //nolint:errcheck // nothing to do on failure
-	return applyDescriptor(h, d)
+	return applyDescriptor(h, path, d)
 }
 
 // openForDescriptor opens path, without following a reparse point and with
@@ -291,12 +291,21 @@ func openForDescriptor(path string, d sdparse.Descriptor) (windows.Handle, error
 }
 
 // applyDescriptor writes the owner of d (if it names one) and its DACL to
-// the object h holds.
-func applyDescriptor(h windows.Handle, d sdparse.Descriptor) error {
+// the object h holds, which name describes in errors. It refuses a link.
+func applyDescriptor(h windows.Handle, name string, d sdparse.Descriptor) error {
 	// protection comes from the descriptor's own "D:P" control flag
 	info := windows.SECURITY_INFORMATION(windows.DACL_SECURITY_INFORMATION)
 	if d.Owner != nil {
 		info |= windows.OWNER_SECURITY_INFORMATION
+	}
+	// checked on the handle, so a link swapped in after the caller looked is
+	// refused, not re-permissioned (sharp-edges finding SE7-8)
+	var fi windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &fi); err != nil {
+		return fmt.Errorf("reading %s: %w", name, err)
+	}
+	if fi.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return fmt.Errorf("refusing to set permissions on %s: it is a link or junction", name)
 	}
 	// SetKernelObjectSecurity changes this object only. SetSecurityInfo would
 	// also re-apply inheritance to everything below it, opening each child
@@ -570,7 +579,7 @@ func ForceSDDLUnlessLinked(path, sddl string) error {
 	} else if l {
 		return fmt.Errorf("%s %w", path, ErrHardLinked)
 	}
-	if err := applyDescriptor(h, d); err != nil {
+	if err := applyDescriptor(h, path, d); err != nil {
 		return err
 	}
 	if l, err := linked(); err != nil {

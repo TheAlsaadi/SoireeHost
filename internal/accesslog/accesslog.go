@@ -24,6 +24,7 @@ import (
 	"github.com/TheAlsaadi/SoireeHost/internal/fwevent"
 	"github.com/TheAlsaadi/SoireeHost/internal/logread"
 	"github.com/TheAlsaadi/SoireeHost/internal/redact"
+	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
 )
 
 // LogName is the access log's file name inside the web worker's log folder;
@@ -268,8 +269,9 @@ func Read(dir string, q Query) (Page, error) {
 }
 
 func readFile(path string, q Query, budget int64) ([]Entry, int, int64, error) {
-	f, err := os.Open(path) // #nosec G304 -- a file name listed from the supervisor's own view of the web log folder
-	if errors.Is(err, os.ErrNotExist) {
+	// the worker may swap the listed file for a link before it is opened
+	f, err := winsec.OpenPlainFile(path)
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, winsec.ErrNotPlainFile) {
 		return nil, 0, 0, nil
 	}
 	if err != nil {

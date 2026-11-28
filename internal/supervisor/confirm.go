@@ -44,7 +44,7 @@ func newConfirmations(now func() time.Time) *confirmations {
 }
 
 // digestOf hashes what a token is bound to: the call's parameters without
-// the token itself, and the sentences describing what it weakens.
+// the token itself, and what it weakens (weakenings.bound).
 func digestOf(params any, sentences []string) ([sha256.Size]byte, error) {
 	b, err := json.Marshal(params)
 	if err != nil {
@@ -133,7 +133,7 @@ func (w *weakenings) check(cs *confirmations, r confirmRequest, detail map[strin
 	if len(w.tags) == 0 {
 		return nil
 	}
-	digest, err := digestOf(r.params, w.sentences)
+	digest, err := digestOf(r.params, w.bound)
 	if err != nil {
 		return ipc.Errorf(ipc.CodeInternal, "Could not prepare the confirmation.")
 	}

@@ -95,7 +95,9 @@ func Install(l Layout) error {
 		return err
 	}
 	// a running install holds the binary open; stop it before replacing it
-	stopInstalled()
+	if err := requireStopped(); err != nil {
+		return err
+	}
 	if err := copyBinary(img, self, l.Exe()); err != nil {
 		return fmt.Errorf("copying the program: %w", err)
 	}
@@ -134,8 +136,9 @@ func Repair(l Layout) error {
 	if err := winsec.EnablePrivileges("SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege"); err != nil {
 		return err
 	}
+	// SeDebugPrivilege lets setup wait for each service's process to end
+	_ = winsec.EnablePrivileges("SeDebugPrivilege")
 	if !child {
-		_ = winsec.EnablePrivileges("SeDebugPrivilege")
 		rolled, err := recoverUpdate(l, sid)
 		if err != nil {
 			return err
@@ -146,7 +149,9 @@ func Repair(l Layout) error {
 		}
 	}
 	// cloudflared.exe is open while the tunnel runs
-	stopInstalled()
+	if err := requireStopped(); err != nil {
+		return err
+	}
 	if err := installSteps(l, sid); err != nil {
 		return err
 	}
@@ -423,19 +428,15 @@ func Report(cmd Command, err error) {
 	}
 }
 
-// stopInstalled stops the three services if they exist, supervisor first.
-func stopInstalled() {
-	m, err := mgr.Connect()
-	if err != nil {
-		return
+// requireStopped stops the installed services before their files or folders
+// are changed. One that does not stop ends the action, as in apply-update
+// (sharp-edges finding SE7-8); those that did stop are started again.
+func requireStopped() error {
+	if stopServices() {
+		return nil
 	}
-	defer m.Disconnect() //nolint:errcheck // nothing to do on failure
-	for _, spec := range services {
-		if s, err := m.OpenService(spec.name); err == nil {
-			stopAndWait(s)
-			_ = s.Close()
-		}
-	}
+	_ = startSupervisor()
+	return fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
 }
 
 func writeControlUsers(root, user string) error {

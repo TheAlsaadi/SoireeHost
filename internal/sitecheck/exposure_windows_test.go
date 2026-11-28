@@ -134,8 +134,8 @@ func TestScanExposureBlockedNamesDoNotHideSecrets(t *testing.T) {
 	if served := rep.Served(); len(served) != 1 || served[0].Path != "zz/notes.txt" {
 		t.Fatalf("the served secret behind %d never-served names was not found: %v", MaxFindings, served)
 	}
-	if n := len(rep.Findings) - 1; n != maxBlockedFindings {
-		t.Errorf("%d never-served names listed, want the cap %d", n, maxBlockedFindings)
+	if n := len(rep.Findings) - 1; n != MaxBlockedFindings {
+		t.Errorf("%d never-served names listed, want the cap %d", n, MaxBlockedFindings)
 	}
 }
 

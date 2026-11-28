@@ -438,7 +438,10 @@ func ServiceEnv() []string {
 // openVerified opens cloudflared with read sharing only, so it cannot be
 // written, renamed or deleted while the handle is open, and checks its
 // SHA-256 through that handle (S-23). The caller starts the same path while
-// it still holds the handle.
+// it still holds the handle. Precondition: only administrators can change the
+// folders above path (it is in Program Files). The handle does not stop
+// someone who can from redirecting the path between the check and the start
+// (sharp-edges finding S12V-5).
 func openVerified(path, want string) (*os.File, string) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {

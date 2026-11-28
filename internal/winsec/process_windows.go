@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unsafe"
@@ -66,7 +67,7 @@ func StartConfined(spec ProcessSpec) (*ConfinedProcess, error) {
 	if spec.Limits.ActiveProcesses == 0 || spec.Limits.MemoryBytes == 0 {
 		return nil, errors.New("start confined: limits must be set")
 	}
-	if !strings.Contains(spec.Path, `\`) {
+	if !filepath.IsAbs(spec.Path) {
 		return nil, errors.New("start confined: the program path must be absolute")
 	}
 	inherit := &windows.SecurityAttributes{InheritHandle: 1}

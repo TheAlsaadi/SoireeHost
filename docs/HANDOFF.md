@@ -231,7 +231,8 @@ The first two "After publishing" items cannot hold for a candidate: `releases/la
 - Merge after the `v1.0.0-rc.1` tag (drafts, owner decisions of 28 Nov 2026):
   - 39: SE-13 and SE-15;
   - 40: SE-02, SE-04, SE-06, SE-08 and SE-09;
-  - 41: UPD-1.
+  - 41: UPD-1;
+  - 44: the Low sharp-edges findings and CR-4 to CR-7. Merge it after 39, 40 and 41 and resolve the conflicts as its description says.
 - 42: the `TestOutboundTraffic` rate-limit fix (test and CI only), with auto-merge on.
 - Pull request 40, branch `claude/winsec-medium-fixes-323c28`: fixes SE-02, SE-04, SE-06, SE-08 and SE-09 (`docs/HISTORY.md`, Phase 7). It is a draft titled "[after rc.1]", without auto-merge, on purpose: rc.1 must be the exact build in the soak (main 03f57bb). **Merge it after `v1.0.0-rc.1` is tagged**: mark it ready, check that CI is green on the then-current main (rebase if needed), and merge. Its CI was green when it was opened.
 - `claude/audit-medium-fixes-e66f53`: the SE-13 and SE-15 fixes (audit anchor, typed audit API), a **draft** pull request titled "[after rc.1]" with no auto-merge. Merge it only after `v1.0.0-rc.1` is tagged, so the candidate stays the soaked build. The owner also decides on the ADR-0006 *Audit anchor* section (Proposed; implemented option 1, alternatives listed there).
@@ -250,7 +251,11 @@ Fix each of these before `1.0.0`, or have the owner accept it for 1.0. The full 
     - The fix in pull request 41 checks again that the services are still stopped before the settings snapshot, after the swap and during a rollback. A test hook reproduces the race in the e2e update test.
   - **SE-03 (High): fixed** in pull request 35 (27 Nov 2026). `SetFolderSDDL` moved to the test-only package `internal/winsec/winsectest`, and `TestImportedOnlyFromTests` guards it. No High finding is open now.
 
-Fix each of the rest before `1.0.0`, or have the owner accept it for 1.0:
+The Low sharp-edges findings and code review leftovers are closed in draft pull request 44 (28 Nov 2026), which merges after the `v1.0.0-rc.1` tag:
+
+- fixed: SE7-3, SE7-6, SE7-7, SE7-8, S12V-2, S12V-3, CR-4, CR-5, CR-6, CR-7;
+- documented: SE7-9, S12V-5;
+- accepted, with the reasons in `docs/HISTORY.md` (Phase 7), for the owner to confirm at the sign-off: SE7-4, SE7-5, S12V-1, S12V-4.
 
   - Still open: SE-13, SE-15, GOE-1, GOE-5, GOE-13, GOE-17, GOE-20. SE-02, SE-04, SE-06, SE-08 and SE-09 are fixed in pull request 40, held until rc.1 is tagged (the owner chose on 28 Nov 2026 to fix the seven code findings before 1.0.0, after rc.1).
   - Still open: SE-02, SE-04, SE-06, SE-08, SE-09, GOE-1, GOE-5, GOE-13, GOE-17, GOE-20. (SE-13 and SE-15: fixed on the draft branch `claude/audit-medium-fixes-e66f53`, to merge after rc.1.)
@@ -277,7 +282,7 @@ Found or recorded while the candidate's code was frozen. Do these once `v1.0.0-r
 ## Next steps, in order
 
 1. **Finish Stage 4** (above): the fuzz result, the soak result, the records pull request.
-2. **Open findings.** SE-03 and the five GOE findings are fixed, and the seven code findings wait until after rc.1 (owner, 28 Nov 2026). Ask the owner which of the Low findings and review leftovers above to fix and which to accept. Record the answers in `docs/HISTORY.md`. Until rc.1 is tagged, do not change production code: the soak runs the candidate built from `03f57bb`. Since that commit the only change to non-test Go code on `main` is the SE-03 fix (`winsec.SetFolderSDDL`, which no production code called, moved to `winsectest`); check `git diff 03f57bb <tag commit>` before tagging.
+2. **Open findings.** SE-03 and the five GOE findings are fixed, and the seven code findings wait until after rc.1 (owner, 28 Nov 2026). The Low findings and review leftovers are in draft pull request 44. Until rc.1 is tagged, do not change production code: the soak runs the candidate built from `03f57bb`. Since that commit the only change to non-test Go code on `main` is the SE-03 fix (`winsec.SetFolderSDDL`, which no production code called, moved to `winsectest`); check `git diff 03f57bb <tag commit>` before tagging.
 3. **Stage 5, `v1.0.0-rc.1`.** Follow `docs/RELEASE_CHECKLIST.md` from "Before tagging". In short:
    - Main is green.
    - No high finding is open.

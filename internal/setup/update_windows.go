@@ -353,6 +353,17 @@ func swapIn(l Layout) error {
 	return moveFile(l.Exe()+newSuffix, l.Exe())
 }
 
+// errKeptCopyMismatch: the kept binary is not this update's, which trying
+// again cannot change.
+var errKeptCopyMismatch = errors.New("the kept copy is not the version that was running, so nothing was restored")
+
+// retryRestore reports whether a failed restore may succeed later (a file
+// held open by another program, for example), so the journal and the
+// settings snapshot must stay for Repair.
+func retryRestore(err error) bool {
+	return err != nil && !errors.Is(err, errKeptCopyMismatch)
+}
+
 // restoreFiles puts every .previous file back. It is safe to repeat: a file
 // with no .previous beside it is left as it is.
 //
@@ -366,7 +377,7 @@ func restoreFiles(l Layout, oldHash string) error {
 			return fmt.Errorf("checking the kept copy: %w", err)
 		}
 		if !strings.EqualFold(h, oldHash) {
-			return errors.New("the kept copy is not the version that was running, so nothing was restored")
+			return errKeptCopyMismatch
 		}
 	}
 	var errs []error
@@ -636,6 +647,15 @@ func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) erro
 	var errs []error
 	if err := restoreFiles(l, j.OldHash); err != nil {
 		errs = append(errs, err)
+		if retryRestore(err) {
+			// the old settings go back only with the old files, and the
+			// journal stays at rolling_back, so the next Repair tries again
+			// (code review finding CR-7)
+			if err := startSupervisor(); err != nil {
+				errs = append(errs, err)
+			}
+			return rollbackResult(j.To, cause, errs)
+		}
 	}
 	// a supervisor the service manager started before the files went back
 	// runs the version being undone
