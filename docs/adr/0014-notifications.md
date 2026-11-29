@@ -1,6 +1,6 @@
 # ADR-0014: Tray notifications
 
-**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0 in the roadmap order of plan section 9). The toast spike ran on 29 Nov 2026 (section 6a); the amendment to section 6 that follows from it is proposed
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0 in the roadmap order of plan section 9). The toast spike ran on 29 Nov 2026 (section 6a); the owner accepted the amendment to section 6 that follows from it the same day
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -140,7 +140,7 @@ Not tested, for the build and the VM:
 - The machine-wide form: the `HKLM` key and an all-users shortcut written by elevated setup, and their arrival through a normal update.
 - COM inside the Wails process (the spike serves from a multithreaded apartment of its own; the panel's main thread is single-threaded), and who may call the class object.
 
-### Amendment to section 6 (proposed 29 Nov 2026, needs the owner's acceptance)
+### Amendment to section 6 (accepted by the owner, 29 Nov 2026)
 
 Section 6 says to amend this record before any code ships if clicks need an activator. They do.
 
@@ -148,7 +148,7 @@ Section 6 says to amend this record before any code ships if clicks need an acti
 - **Setup adds a Start menu shortcut** that carries the AUMID and the activator's CLSID (a fixed GUID chosen at build time), beside the `AppUserModelId` key, which also gets `CustomActivator`. Setup creates no shortcut today. Uninstall removes both; repair restores both. Its file name is what Windows shows above the notifications, so it is a name the user reads (`SoiréeHost` or `soireehost`: decide at build time).
 - **The argument stays untrusted.** Another program of the same user may be able to call the class object (to check at build time, with the access the process allows). The closed-set parser of section 5 is the defence: the worst a caller can do is open a screen. Add a test that the activator calls nothing but navigation, and fuzz the argument.
 - **S-97** is read as: setup writing the app's identity includes the shortcut. The class object is local COM, not a network port; the security checklist row says so when it is built.
-- If the owner does not accept this, notifications use the balloon fallback.
+- The owner accepted this on 29 Nov 2026 ("Yes, accept"). Where section 6 differs, this amendment wins.
 
 ### 7. Scheduled Doctor runs (decision 4)
 
@@ -258,7 +258,8 @@ The owner accepted all nine recommendations ("Accept all (Recommended)", 28 Nov 
 
 1. [x] The owner's answers, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
 2. [x] The spike of section 6, on the owner's PC (29 Nov 2026, section 6a).
-   [ ] Left of it: the owner accepts the amendment; the checks section 6a lists as not tested, in the VM; the current Microsoft documentation (rule 4).
+   [x] The owner accepted the amendment (29 Nov 2026).
+   [ ] Left of it: the checks section 6a lists as not tested, in the VM; the current Microsoft documentation (rule 4).
 3. [ ] Measure the thresholds and record them here.
 4. [ ] `internal/supervisor` (notices, scheduled run), `internal/ipc` (`notice.list`, the two status fields), `internal/toast`, `internal/gui` (tray, settings), `internal/setup` (identity), frontend and catalogue, with the tests above.
 5. [ ] Rows for S-94 to S-98 in `docs/SECURITY_CHECKLIST.md`; a Notifications section in `docs/USER_GUIDE.md`.
