@@ -244,7 +244,7 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 - **Doctor (56):** `code-review` at `high` and a security review done, CI green, and the screen approved by the owner on 29 Nov 2026 (the pull request's text, written before the approval, still lists it as awaiting). Left, from its description: installed-system tests (tag `e2e`) with the no-outbound capture, and the owner's VM check.
 - **MCP server (58):** all seven slices built (stdio role, fourth pipe with allow-list, summary-only read tools, audited reduce tools, approval requests in the panel, the off-by-default switch, docs), `differential-review` done, CI green including isolation (run 46225014815). Left, from its description: the VM check that setup turns MCP off, and a test with a real AI app against an installed copy.
 - **Merge order:** pull request 45 after the rc.1 tag; then 56, then 58, **only after `v1.0.0` is released**. Before that, change its base to `main`, bring it up to date and confirm CI. Never merge 56 into `after-rc1-integration`.
-- **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. It is a public post: get the owner's go-ahead first.
+- **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. Existing issue [#4597](https://github.com/tailscale/tailscale/issues/4597) covers it, so the draft is a comment for it: `docs/upstream/tailscale-cert-key-storage.md`. Tailscale issue drafted; the owner posts it. It is a public post: get the owner's go-ahead first.
 
 ## 6. Owner decisions on record
 
