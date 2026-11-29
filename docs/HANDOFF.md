@@ -236,7 +236,7 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 | 1 | Doctor | 0012 | Built, in draft pull request 56 |
 | 2 | MCP server | 0011 | Built, in draft pull request 58 |
 | 3 | Tailscale Funnel | 0013 | **The next build**; see the upstream issue below |
-| 4 | Notifications | 0014 | Design; the toast spike comes first |
+| 4 | Notifications | 0014 | Design; toast spike passed 29 Nov 2026 (`build/spikes/toast/`); its amendment to section 6 awaits the owner |
 | 5 | Password-protected sites | 0015 | Design |
 | 6 | Scheduled backups | 0016 | Design |
 | 7 | App runner | 0017 | Design |

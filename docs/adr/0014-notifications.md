@@ -1,6 +1,6 @@
 # ADR-0014: Tray notifications
 
-**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0 in the roadmap order of plan section 9, the toast spike of section 6 first)
+**Status:** Accepted (owner, 28 Nov 2026; design only, built after 1.0.0 in the roadmap order of plan section 9). The toast spike ran on 29 Nov 2026 (section 6a); the amendment to section 6 that follows from it is proposed
 **Date:** 28 Nov 2026
 **Deciders:** Owner
 
@@ -93,10 +93,62 @@ Windows may show a notification on the lock screen, keeps it in Notification Cen
 ### 6. The Windows side
 
 - **API:** the WinRT toast API (`Windows.UI.Notifications`), called from a small in-house package (`internal/toast`) through `windows.NewLazySystemDLL` (rule 9). It builds the XML with `encoding/xml`, sets tag and group, shows, removes, and receives the click through the toast's `Activated` event in the running tray process. No new dependency, no child process, no PowerShell, no temporary file.
-- **No COM activator.** The tray runs from sign-in, so the running process handles clicks. When the user quits the panel, it removes its notifications first, so none is left that does nothing (decision 8). Scenarios that break through Do not disturb (`urgent`, `reminder`, `alarm`) are not used.
+- **No COM activator** (wrong, see the amendment after section 6a). The tray runs from sign-in, so the running process handles clicks. When the user quits the panel, it removes its notifications first, so none is left that does nothing (decision 8). Scenarios that break through Do not disturb (`urgent`, `reminder`, `alarm`) are not used.
 - **App identity:** the app is unpackaged, so it uses the AUMID `TheAlsaadi.SoireeHost`. Elevated setup registers it under `HKLM\Software\Classes\AppUserModelId\TheAlsaadi.SoireeHost` (display name "SoiréeHost", and an icon file in the install folder if one is needed) at install, repair and update, and uninstall removes it. The tray sets the same id on its process before creating windows. Machine-wide registration means a standard user cannot rename our identity, and the panel needs no registry write.
 - **To prove first (a spike before the build, in the VM):** that registry registration alone is enough to show toasts; that `Activated` fires for a click on the banner and in Notification Center without a COM activator; and that an installed 1.x gets the registration through a normal update. If a Start menu shortcut is needed, setup adds one. If clicks need an activator, this record is amended before any code ships; the fallback is the tray balloon (`Shell_NotifyIcon`), not a command line that Windows can start.
 - **If showing fails**, or the user turned our notifications off in Windows, the tray icon mark and the panel still show the state. The failure is logged once.
+
+### 6a. Spike result (29 Nov 2026)
+
+The code is in `build/spikes/toast/`, a `main` package of its own that no build of the app includes. It uses the standard library and `golang.org/x/sys/windows` only. It ran on the owner's PC (Windows 11 Home, build 10.0.26300), not in the VM, which was busy with the soak: no administrator rights, per user, from a process with no package identity, with Do not disturb on. The owner clicked the toasts in Notification Center (Win+N).
+
+**Decision: own code, as chosen.** Showing, replacing, removing and receiving clicks all work from small in-house code with no new dependency. The balloon fallback is not needed. Two statements of section 6 turned out wrong, and the amendment below replaces them.
+
+| Identity the spike registered (under `HKCU` and the user's Start menu) | Toast in Notification Center | Click received by the running spike |
+| --- | --- | --- |
+| Nothing | `Show` succeeds and the history counts it; `get_Setting` fails (`0x80070490`); not looked for on screen | Not tested |
+| `Software\Classes\AppUserModelId\<id>` with `DisplayName` | Not seen. The platform log says "delivered" and `get_Setting` said enabled, but Windows made no notification settings key and sent no event | Not tested |
+| The same plus `CustomActivator`, with the class object served by the process | Not seen, while the toasts of the next row but one, shown at the same time, were | None |
+| `DisplayName`, plus a Start menu shortcut carrying the AUMID | Seen. `Dismissed` (reason 2, timed out) arrived at once, as the banner was held back | **None.** `Activated` did not fire and the toast stayed |
+| `DisplayName` and `CustomActivator`, a shortcut carrying the AUMID and the activator CLSID, class object served by the process (two runs) | Seen; the shortcut's file name is the heading shown, not `DisplayName` | **Yes**, both runs: `INotificationActivationCallback.Activate` for each of four clicks, with the toast's argument, and `Activated` too (seen for the first click of each run; the spike ended before it could arrive for the second) |
+
+Not isolated: whether the shortcut works without the registry key, and which of `CustomActivator` and the shortcut's CLSID property is the one Windows needs. Set both.
+
+The calls, all through `combase.dll`, `ole32.dll` and `shell32.dll` loaded with `windows.NewLazySystemDLL`:
+
+- `RoInitialize` (multithreaded), `SetCurrentProcessExplicitAppUserModelID`.
+- `ToastNotificationManager`: `CreateToastNotifierWithId`, `get_History`. `XmlDocument`: `IXmlDocumentIO.LoadXml`, XML built with `encoding/xml`.
+- `ToastNotification`: `CreateToastNotification`, `put_Tag`, `put_Group`, `add_Activated`, `add_Dismissed`, `add_Failed`; `IToastNotifier.Show` and `get_Setting`.
+- History: `GetHistoryWithId`, `RemoveGroupedTagWithId`, `ClearWithId`.
+- Clicks: `CoRegisterClassObject` (`CLSCTX_LOCAL_SERVER`, `REGCLS_MULTIPLEUSE`) for an `IClassFactory` that returns an `INotificationActivationCallback`.
+- Shortcut: `IShellLinkW`, `IPropertyStore` with `System.AppUserModel.ID` (pid 5, `VT_LPWSTR`) and `System.AppUserModel.ToastActivatorCLSID` (pid 26, `VT_CLSID`), `IPersistFile.Save`.
+
+Also learned:
+
+- The same tag and group replace a toast, and the history count confirmed removal by tag and clearing. The count does **not** show that a toast is displayed: it counted toasts nobody could see, and `Show` succeeded for them.
+- `get_Setting` can fail with `0x80070490` until Windows has recorded the app's first toast. Treat a failure as "unknown", not as "off".
+- A clicked toast leaves Notification Center.
+- No `LocalServer32` key was written, so Windows has no command to start once the process has ended.
+- Cleanup: every key, shortcut and toast of the spike was removed and checked afterwards.
+- Documentation (rule 4): Microsoft's older [desktop guidance](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/legacy/hh802762(v=vs.85)) and [quickstart](https://learn.microsoft.com/en-us/windows/win32/shell/quickstart-sending-desktop-toast) require the Start menu shortcut, which matches. The newer guide for unpackaged apps cited above answered "not found" on 29 Nov 2026; look for its new address at build time.
+
+Not tested, for the build and the VM:
+
+- A click on the banner (Do not disturb was on).
+- A button. Both clicks on the toast that had one delivered the toast's own argument. The product has no buttons.
+- A click after the process ended, or after it crashed. The product removes its toasts on quit (decision 8).
+- The machine-wide form: the `HKLM` key and an all-users shortcut written by elevated setup, and their arrival through a normal update.
+- COM inside the Wails process (the spike serves from a multithreaded apartment of its own; the panel's main thread is single-threaded), and who may call the class object.
+
+### Amendment to section 6 (proposed 29 Nov 2026, needs the owner's acceptance)
+
+Section 6 says to amend this record before any code ships if clicks need an activator. They do.
+
+- **A COM activator that exists only while the panel runs** replaces "No COM activator". The tray offers the class object with `CoRegisterClassObject` and handles the click in `Activate`. No `LocalServer32` key, no command line, no new dependency, so S-96 and the reason for rejecting a launchable command still hold. The `Activated` event is not used for clicks, so one click cannot navigate twice.
+- **Setup adds a Start menu shortcut** that carries the AUMID and the activator's CLSID (a fixed GUID chosen at build time), beside the `AppUserModelId` key, which also gets `CustomActivator`. Setup creates no shortcut today. Uninstall removes both; repair restores both. Its file name is what Windows shows above the notifications, so it is a name the user reads (`SoiréeHost` or `soireehost`: decide at build time).
+- **The argument stays untrusted.** Another program of the same user may be able to call the class object (to check at build time, with the access the process allows). The closed-set parser of section 5 is the defence: the worst a caller can do is open a screen. Add a test that the activator calls nothing but navigation, and fuzz the argument.
+- **S-97** is read as: setup writing the app's identity includes the shortcut. The class object is local COM, not a network port; the security checklist row says so when it is built.
+- If the owner does not accept this, notifications use the balloon fallback.
 
 ### 7. Scheduled Doctor runs (decision 4)
 
@@ -166,7 +218,7 @@ Acceptance checks:
 
 | Option | Dependency | Clicks | Assessment |
 | --- | --- | --- | --- |
-| Small in-house WinRT toasts (chosen, pending the spike) | None | While the panel runs | Full control of text, tags and identity; needs COM calls written and tested by us |
+| Small in-house WinRT toasts (chosen; spike passed, section 6a) | None | While the panel runs | Full control of text, tags and identity; needs COM calls written and tested by us |
 | Wails v3.1.0 notifications service | go-toast enters the binary | Also after quit, through a COM server command | Least code, but writes a launchable command under `HKCU`, uses a temp icon file, no replace or remove. Would need rule 5 and S-75, and a command line the roles accept |
 | Tray balloon, `Shell_NotifyIcon` | None | While the panel runs | Simple, no identity to register, but Wails owns our tray icon and exposes no handle (to check), so it may need a second one; little control. Fallback |
 | Windows App SDK app notifications | Runtime to ship | Yes | Breaks the one-binary rule. Rejected |
@@ -205,7 +257,8 @@ The owner accepted all nine recommendations ("Accept all (Recommended)", 28 Nov 
 ## Action items (at build time, after 1.0.0)
 
 1. [x] The owner's answers, recorded here and in `docs/HISTORY.md` (28 Nov 2026).
-2. [ ] First of the build work: the spike of section 6 in the VM, and the current Microsoft documentation (rule 4).
+2. [x] The spike of section 6, on the owner's PC (29 Nov 2026, section 6a).
+   [ ] Left of it: the owner accepts the amendment; the checks section 6a lists as not tested, in the VM; the current Microsoft documentation (rule 4).
 3. [ ] Measure the thresholds and record them here.
 4. [ ] `internal/supervisor` (notices, scheduled run), `internal/ipc` (`notice.list`, the two status fields), `internal/toast`, `internal/gui` (tray, settings), `internal/setup` (identity), frontend and catalogue, with the tests above.
 5. [ ] Rows for S-94 to S-98 in `docs/SECURITY_CHECKLIST.md`; a Notifications section in `docs/USER_GUIDE.md`.
