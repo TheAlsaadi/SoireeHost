@@ -221,7 +221,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 4. Settle the remaining Phase 7 items:
    - S-03, S-04, S-06, S-21, S-64 and S-73 read "Partial" in `docs/SECURITY_CHECKLIST.md`. S-73 needs the tag run; S-64 needs the update from rc.1 to 1.0.0.
    - Coverage below the 85% target (GOE-5): `internal/ipc` 80.1% (floor 80), `internal/secrets` 83.3% (floor 83) in `build/check-coverage.ps1`.
-   - `docs/USER_GUIDE.md`: check the "cannot be rewritten" claim about the change history against SE-13, and note that its download link leads only to full releases.
+   - The user guide no longer says the change history "cannot be rewritten" and now points to the releases page. After pull request 45 merges SE-13, update the guide's change-history text and its known-issues section, and check the same claim in the app (`security.audit.what`, EN-1 in `docs/BACKLOG.md`).
    - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
 5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
 6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
@@ -245,6 +245,8 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 - **MCP server (58):** all seven slices built (stdio role, fourth pipe with allow-list, summary-only read tools, audited reduce tools, approval requests in the panel, the off-by-default switch, docs), `differential-review` done, CI green including isolation (run 46225014815). Left, from its description: the VM check that setup turns MCP off, and a test with a real AI app against an installed copy.
 - **Merge order:** pull request 45 after the rc.1 tag; then 56, then 58, **only after `v1.0.0` is released**. Before that, change its base to `main`, bring it up to date and confirm CI. Never merge 56 into `after-rc1-integration`.
 - **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. Existing issue [#4597](https://github.com/tailscale/tailscale/issues/4597) covers it, so the draft is a comment for it: `docs/upstream/tailscale-cert-key-storage.md`. Tailscale issue drafted; the owner posts it. It is a public post: get the owner's go-ahead first.
+
+General enhancement backlog: [docs/BACKLOG.md](BACKLOG.md), after 1.0.0.
 
 ## 6. Owner decisions on record
 
