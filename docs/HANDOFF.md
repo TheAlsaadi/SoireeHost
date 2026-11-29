@@ -14,7 +14,7 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 
   | Pull request | Branch | Content |
   | --- | --- | --- |
-  | [45](https://github.com/TheAlsaadi/SoireeHost/pull/45) | `after-rc1-integration` | **40, 39, 41 and 44 merged together. Merge this one** (section 4). |
+  | [45](https://github.com/TheAlsaadi/SoireeHost/pull/45) | `after-rc1-integration` | **40, 39, 41 and 44 merged together. Merge this one** (section 4). Those four were **closed as superseded by 45** on 29 Nov 2026 (owner); their branches are kept. |
   | 40 | `claude/winsec-medium-fixes-323c28` | SE-02, SE-04, SE-06, SE-08, SE-09 |
   | 39 | `claude/audit-medium-fixes-e66f53` | SE-13, SE-15 |
   | 41 | `claude/update-restart-race` | UPD-1 |
@@ -79,7 +79,7 @@ One small pull request: the soak result (dates, availability, peak memory per ro
 
 Owner decision, 28 Nov 2026 ("Tag main's tip"): **`v1.0.0-rc.1` is tagged on the tip of `main` at tag time, not on the soaked `03f57bb`,** so it ships with SE-03 fixed. This replaces the earlier wording "ship rc.1 exactly as soaked" for the choice of commit. The condition: the only program change since `03f57bb` is the SE-03 move, the removal of the uncalled `SetFolderSDDL`.
 
-**Do not merge pull request 45, or any of 39, 40, 41, 44, before the tag.** Pull request 56 waits for `v1.0.0`.
+**Do not merge pull request 45 before the tag.** (39, 40, 41 and 44 are closed as superseded by 45.) Pull request 56 waits for `v1.0.0`.
 
 Run this before tagging:
 
@@ -199,7 +199,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 
 ## 4. After the tag
 
-1. **Preferred route: merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
+1. **Preferred route: merge pull request 45** with a merge commit (not squash). 39, 40, 41 and 44 are closed as superseded, so nothing else needs merging; 39's branch has one extra empty commit (a CI trigger) that 45 does not need. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
 
    ```powershell
    gh pr ready 45
@@ -213,7 +213,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    gh pr merge 45 --auto --merge
    ```
 
-   **Fallback only, if 45 cannot be used:** merge the four drafts one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
+   **Fallback only, if 45 cannot be used:** reopen the four closed drafts and merge them one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
 2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
 3. Ask the owner (record each answer in `docs/HISTORY.md`):
    - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
