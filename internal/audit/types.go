@@ -61,6 +61,13 @@ const (
 	// first start after the upgrade that added it) or its anchor could not
 	// be read (SE-13).
 	AuditAnchored
+	// MCP (ADR-0011): the switch, calls made through it, refused calls,
+	// approval requests and the user's decisions
+	MCPSet
+	MCPCall
+	MCPRefused
+	ApprovalRequest
+	ApprovalDecide
 	actionEnd
 )
 
@@ -86,6 +93,11 @@ var actionNames = [actionEnd]string{
 	SupervisorStop:      "supervisor.stop",
 	WorkerRestart:       "worker.restart",
 	AuditAnchored:       "audit.anchored",
+	MCPSet:              "mcp.set",
+	MCPCall:             "mcp.call",
+	MCPRefused:          "mcp.refused",
+	ApprovalRequest:     "approval.request",
+	ApprovalDecide:      "approval.decide",
 }
 
 func (a Action) valid() bool { return a > actionInvalid && a < actionEnd }

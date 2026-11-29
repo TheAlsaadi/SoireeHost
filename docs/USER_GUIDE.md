@@ -109,6 +109,23 @@ A file that is still in use is removed the next time you restart the PC.
 - **Details** shows the technical part, such as a rule number or the service a check is about.
 - Doctor connects nowhere outside this PC. It cannot tell whether your site is reachable from the internet; it checks the tunnel's own connection count instead.
 
+## Connect an AI app
+
+If you use an AI app that supports MCP, such as Claude Desktop or Claude Code, it can ask SoiréeHost what is going on ("why is my blog down?") and take a site offline for you. SoiréeHost contains no AI and sends nothing itself: your AI app starts SoiréeHost's MCP server on this PC and talks to it directly.
+
+1. In **Settings**, under **Connect an AI app**, turn on **Let an AI app on this PC connect**. SoiréeHost tells you what that allows and asks you to confirm. It is off after every install and repair.
+2. Choose **Copy settings** and add the text to your AI app's MCP settings (for Claude Desktop, its `claude_desktop_config.json`). It runs `C:\Program Files\SoireeHost\soireehost.exe mcp`. SoiréeHost never edits another program's files.
+3. Restart the AI app.
+
+What the AI can do:
+
+- **Read**: status, sites and their settings, Doctor's checks, settings history, the audit log, whether the tunnel token is set (never the token), and summaries of the logs: how many requests each site answered with each status code, and how often each firewall rule matched. It never sees a visitor's request, address, browser or page path, so a visitor cannot write instructions to it.
+- **Lower exposure, on its own**: stop serving a site, stop a quick share, take everything offline. Each is recorded in the audit log as coming from MCP.
+- **Ask for anything else**: serving a site again, a new or changed site (including its firewall, headers and limits), a quick share, going back online, removing a site or rolling back settings. These wait under **Waiting for your approval** in Settings, and the tray says when one waits. **Approve** asks you to confirm exactly as the same change would anywhere else in SoiréeHost. A request expires after 10 minutes; at most five wait at once.
+- **Never**: set or read the tunnel token, import or export settings, anything about updates, setup, repair or uninstall, or turn MCP on or off.
+
+The AI app's company sees whatever the AI reads: site names, settings, status, Doctor's results and the log summaries. Turn the switch off to stop it; that closes the connection at once.
+
 ## Troubleshooting
 
 | What you see | What to do |

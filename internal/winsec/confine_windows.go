@@ -132,8 +132,30 @@ func tokenPrivileges(tok windows.Token) ([]windows.LUID, error) {
 	return out, nil
 }
 
-func joinJob(l Limits) error {
-	job, err := newJob(l, true)
+func joinJob(l Limits) error { return joinJobUI(l, true) }
+
+// ConfineNested is Confine for a role another program starts, such as the
+// mcp role under the user's AI app: that program may already hold it in a
+// job, and Windows refuses UI restrictions on a nested job, so those are set
+// only when the process is in no job yet. Every other limit is the same.
+func ConfineNested(l Limits) error {
+	if l.ActiveProcesses == 0 || l.MemoryBytes == 0 {
+		return errors.New("confine: limits must be set")
+	}
+	if err := keepOnlyPrivileges("SeChangeNotifyPrivilege"); err != nil {
+		return err
+	}
+	if err := joinJobUI(l, !inAnyJob()); err != nil {
+		return err
+	}
+	if l.NoChildProcesses {
+		return disallowChildProcesses()
+	}
+	return nil
+}
+
+func joinJobUI(l Limits, ui bool) error {
+	job, err := newJob(l, ui)
 	if err != nil {
 		return err
 	}

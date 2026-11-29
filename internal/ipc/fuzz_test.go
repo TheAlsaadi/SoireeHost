@@ -31,7 +31,7 @@ func FuzzDecodeRequest(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if !slices.Contains(Methods(), req.Method) || params == nil {
+		if (!slices.Contains(Methods(), req.Method) && !slices.Contains(MCPMethods(), req.Method)) || params == nil {
 			t.Fatalf("accepted unknown method %q", req.Method)
 		}
 		p, err := json.Marshal(params)

@@ -78,6 +78,10 @@ func (t *tray) refresh(ctx context.Context) {
 	defer cancel()
 	st, err := t.ctrl.Status(cctx)
 	line, online := trayLine(st, err)
+	// a mark while an AI app's request waits for the user (ADR-0011)
+	if g, gerr := t.ctrl.MCPState(cctx); gerr == nil && g.Pending > 0 {
+		line += fmt.Sprintf(", %d AI request(s) wait for your approval", g.Pending)
+	}
 	t.mu.Lock()
 	t.known = err == nil
 	t.offline = err == nil && st.Tunnel.Offline

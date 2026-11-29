@@ -235,7 +235,7 @@ func startWith(t *testing.T, svc *fakeServices, checkRoot func(string) (string, 
 	// (it refused descriptors passed at creation; isolation job, PR 3).
 	// Config is locked last: OWNER RIGHTS would keep the test account from
 	// setting the descriptors of folders it then creates inside it.
-	for _, f := range []string{ipc.ControlPipeFile, ipc.WebPipeFile, ipc.TunnelPipeFile} {
+	for _, f := range []string{ipc.ControlPipeFile, ipc.WebPipeFile, ipc.TunnelPipeFile, ipc.MCPPipeFile} {
 		if err := winsec.CreateFolderSDDL(ipc.PipeFileFolder(paths.Root, f), winsec.PipeNameFolderSDDL(winsec.SupervisorSID(me.SID), me.SID)); err != nil {
 			t.Fatal(err)
 		}

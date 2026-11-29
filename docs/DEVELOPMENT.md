@@ -43,7 +43,7 @@ Tests that install services or need administrator rights live in `internal/e2e` 
 
 ## Where things live
 
-One binary, `soireehost.exe`, with its role chosen by the first argument: `gui` (the default), `service`, `worker`, `tunnel`, `setup`.
+One binary, `soireehost.exe`, with its role chosen by the first argument: `gui` (the default), `service`, `worker`, `tunnel`, `setup`, `mcp`.
 
 | Path | Holds |
 | --- | --- |
@@ -54,6 +54,7 @@ One binary, `soireehost.exe`, with its role chosen by the first argument: `gui` 
 | `internal/waf` | The web application firewall: Coraza with the vendored Core Rule Set, as a Caddy handler |
 | `internal/tunnel` | Tunnel launcher role: the embedded cloudflared, confined, and its health reports |
 | `internal/setup` | Setup role: install, repair, uninstall (elevated) |
+| `internal/mcp` | MCP role (ADR-0011): stdio only, started by the user's AI app, never elevated; each tool is one call on the supervisor's MCP pipe, whose allow-list lives in `internal/supervisor/mcp.go` |
 | `internal/svcrun` | Running a role as a Windows service; the service manager client |
 | `internal/ipc` | Pipe framing, the typed control API, the worker messages, pipe server and client |
 | `internal/config` | Settings schema, validation (no disk or network, so it can be fuzzed), versioned store |
