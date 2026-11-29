@@ -34,71 +34,96 @@ type policy struct {
 // policies is the one place a control method is defined on the supervisor
 // side. A method missing here is refused before its params are looked at;
 // TestEveryMethodHasPolicy keeps it in step with ipc.Methods.
-var policies = map[string]policy{
-	ipc.MethodStatus: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.status(), nil
-	}},
-	ipc.MethodConfigGet: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.configGet()
-	}},
-	ipc.MethodConfigHistory: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.configHistory()
-	}},
-	ipc.MethodConfigRollback: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.RollbackParams) (any, *ipc.Error) {
-		return s.rollback(c, p)
-	})},
-	ipc.MethodConfigExport: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.configExport()
-	}},
-	ipc.MethodConfigImport: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.ConfigImportParams) (any, *ipc.Error) {
-		return s.configImport(c, p)
-	})},
-	ipc.MethodSitePut: {kind: kindWeakening, takesPath: true, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SitePutParams) (any, *ipc.Error) {
-		return s.sitePut(c, p)
-	})},
-	ipc.MethodSiteRemove: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SiteIDParams) (any, *ipc.Error) {
-		return s.siteRemove(c, p.ID)
-	})},
-	ipc.MethodSiteSetEnabled: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SiteEnabledParams) (any, *ipc.Error) {
-		return s.siteSetEnabled(c, p)
-	})},
-	ipc.MethodSecretSet: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SecretSetParams) (any, *ipc.Error) {
-		return s.secretSet(c, p)
-	})},
-	ipc.MethodSecretStatus: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
-		st, err := s.secrets.Status(secrets.TunnelToken)
-		if err != nil {
-			return nil, ipc.Errorf(ipc.CodeInternal, "The secrets could not be read.")
-		}
-		return ipc.SecretStatusResult{Secrets: []ipc.SecretStatus{{Name: st.Name, Set: st.Set, SetAt: st.SetAt}}}, nil
-	}},
-	ipc.MethodAuditList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AuditListParams) (any, *ipc.Error) {
-		return s.auditList(p)
-	})},
-	ipc.MethodQuickShareStart: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.QuickShareParams) (any, *ipc.Error) {
-		return s.quickShareStart(c, p.SiteID)
-	})},
-	ipc.MethodQuickShareStop: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.QuickShareParams) (any, *ipc.Error) {
-		return s.quickShareStop(c, p.SiteID)
-	})},
-	ipc.MethodTunnelOffline: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.OfflineParams) (any, *ipc.Error) {
-		return s.setOffline(c, p.Offline)
-	})},
-	ipc.MethodFirewallEvents: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.FirewallEventsParams) (any, *ipc.Error) {
-		return s.firewallEvents(p)
-	})},
-	ipc.MethodUpdateCheck: {kind: kindChange, handle: func(s *Supervisor, _ context.Context, c winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.updateCheck(c)
-	}},
-	ipc.MethodUpdateSetCheck: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.UpdateSetCheckParams) (any, *ipc.Error) {
-		return s.updateSetCheck(c, p)
-	})},
-	ipc.MethodDoctorRun: {kind: kindRead, handle: func(s *Supervisor, ctx context.Context, c winsec.Caller, _ any) (any, *ipc.Error) {
-		return s.doctor(ctx, c)
-	}},
-	ipc.MethodAccessList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AccessListParams) (any, *ipc.Error) {
-		return s.accessList(p)
-	})},
+var policies map[string]policy
+
+// The table is filled in init because its handlers refer back to it
+// (approval.decide runs a control method; the MCP switch starts the pipe).
+func init() {
+	policies = map[string]policy{
+		ipc.MethodStatus: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.status(), nil
+		}},
+		ipc.MethodConfigGet: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.configGet()
+		}},
+		ipc.MethodConfigHistory: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.configHistory()
+		}},
+		ipc.MethodConfigRollback: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.RollbackParams) (any, *ipc.Error) {
+			return s.rollback(c, p)
+		})},
+		ipc.MethodConfigExport: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.configExport()
+		}},
+		ipc.MethodConfigImport: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.ConfigImportParams) (any, *ipc.Error) {
+			return s.configImport(c, p)
+		})},
+		ipc.MethodSitePut: {kind: kindWeakening, takesPath: true, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SitePutParams) (any, *ipc.Error) {
+			return s.sitePut(c, p)
+		})},
+		ipc.MethodSiteRemove: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SiteIDParams) (any, *ipc.Error) {
+			return s.siteRemove(c, p.ID)
+		})},
+		ipc.MethodSiteSetEnabled: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SiteEnabledParams) (any, *ipc.Error) {
+			return s.siteSetEnabled(c, p)
+		})},
+		ipc.MethodSecretSet: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SecretSetParams) (any, *ipc.Error) {
+			return s.secretSet(c, p)
+		})},
+		ipc.MethodSecretStatus: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			st, err := s.secrets.Status(secrets.TunnelToken)
+			if err != nil {
+				return nil, ipc.Errorf(ipc.CodeInternal, "The secrets could not be read.")
+			}
+			return ipc.SecretStatusResult{Secrets: []ipc.SecretStatus{{Name: st.Name, Set: st.Set, SetAt: st.SetAt}}}, nil
+		}},
+		ipc.MethodAuditList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AuditListParams) (any, *ipc.Error) {
+			return s.auditList(p)
+		})},
+		ipc.MethodQuickShareStart: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.QuickShareParams) (any, *ipc.Error) {
+			return s.quickShareStart(c, p.SiteID)
+		})},
+		ipc.MethodQuickShareStop: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.QuickShareParams) (any, *ipc.Error) {
+			return s.quickShareStop(c, p.SiteID)
+		})},
+		ipc.MethodTunnelOffline: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.OfflineParams) (any, *ipc.Error) {
+			return s.setOffline(c, p.Offline)
+		})},
+		ipc.MethodFirewallEvents: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.FirewallEventsParams) (any, *ipc.Error) {
+			return s.firewallEvents(p)
+		})},
+		ipc.MethodUpdateCheck: {kind: kindChange, handle: func(s *Supervisor, _ context.Context, c winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.updateCheck(c)
+		}},
+		ipc.MethodUpdateSetCheck: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.UpdateSetCheckParams) (any, *ipc.Error) {
+			return s.updateSetCheck(c, p)
+		})},
+		ipc.MethodDoctorRun: {kind: kindRead, handle: func(s *Supervisor, ctx context.Context, c winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.doctor(ctx, c)
+		}},
+		// the control panel's side of MCP (ADR-0011)
+		ipc.MethodMCPGet: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.mcpGet(), nil
+		}},
+		ipc.MethodMCPSet: {kind: kindWeakening, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.MCPSetParams) (any, *ipc.Error) {
+			return s.mcpSet(c, p)
+		})},
+		ipc.MethodApprovalList: {kind: kindRead, handle: func(s *Supervisor, _ context.Context, _ winsec.Caller, _ any) (any, *ipc.Error) {
+			return s.approvalList(), nil
+		}},
+		// it runs the approved call, which may weaken protection: the call's own
+		// confirmation travels in its confirmation field (S-32)
+		ipc.MethodApprovalDecide: {kind: kindWeakening, handle: func(s *Supervisor, ctx context.Context, c winsec.Caller, params any) (any, *ipc.Error) {
+			p, perr := paramsAs[ipc.ApprovalDecideParams](params)
+			if perr != nil {
+				return nil, perr
+			}
+			return s.approvalDecide(ctx, c, p)
+		}},
+		ipc.MethodAccessList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AccessListParams) (any, *ipc.Error) {
+			return s.accessList(p)
+		})},
+	}
 }
 
 // withParams adapts a handler that takes its method's own params type.

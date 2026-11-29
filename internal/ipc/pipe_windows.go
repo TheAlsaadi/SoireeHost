@@ -150,7 +150,10 @@ func serveConn(ctx context.Context, conn net.Conn, auth Authorizer, h Handler) {
 		var resp Response
 		resp.ID = req.ID
 		if derr != nil {
-			// one malformed request ends the connection
+			// one malformed request ends the connection; ID 0 tells the
+			// client so, and it drops the connection instead of reusing
+			// one the server is closing
+			resp.ID = 0
 			resp.Error = Errorf(CodeInvalid, "%v", derr)
 			_ = writeResponse(conn, resp)
 			return

@@ -176,6 +176,10 @@ func installSteps(l Layout, sid string) error {
 	if err := writeControlUsers(l.DataRoot, sid); err != nil {
 		return err
 	}
+	// S-37: MCP is off after every install and repair
+	if err := os.Remove(supervisor.Paths{Root: l.DataRoot}.MCPStateFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("turning MCP off: %w", err)
+	}
 	if err := registerServices(l.Exe()); err != nil {
 		return err
 	}
