@@ -28,8 +28,17 @@ func (h *harness) mcpClient() *ipc.Client {
 	if err != nil {
 		h.t.Fatal(err)
 	}
+	// read the name as the harness reads the others: on an elevated CI
+	// runner the file's owner is Administrators, not the test account
+	// (the role's owner check is ipc.ReadPipeName's, tested in ipc)
 	file := ipc.PipeFilePath(h.paths.Root, ipc.MCPPipeFile)
-	c := ipc.NewClient(func(ctx context.Context) (net.Conn, error) { return ipc.DialFile(ctx, file, me.SID) })
+	c := ipc.NewClient(func(ctx context.Context) (net.Conn, error) {
+		name, err := os.ReadFile(file) // #nosec G304 -- test file
+		if err != nil {
+			return nil, err
+		}
+		return ipc.Dial(ctx, string(name), me.SID)
+	})
 	h.t.Cleanup(func() { _ = c.Close() })
 	return c
 }
