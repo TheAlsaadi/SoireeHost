@@ -1,0 +1,214 @@
+# Enhancement backlog
+
+General improvements outside the post-1.0 roadmap (ADR-0011 to ADR-0017), which is not repeated here. Nothing on this list is decided or scheduled. All of it waits until after 1.0.0.
+
+Found on 29 Nov 2026 by a read-only pass (search and skimming, nothing run) over `main`. The held pull requests (45, 56 and 58) were not read, so check an item still applies after they merge. Security requirements win over any suggestion here, and screen changes need the owner's approval.
+
+Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few hours), M (a few days), L (more).
+
+| ID | Problem | Value | Effort |
+| --- | --- | --- | --- |
+| EN-1 | The Security page says the change history "cannot be rewritten" | High | S |
+| EN-2 | Setup adds no Start menu entry | High | S |
+| EN-3 | "View history" does not show the change history | High | M |
+| EN-4 | First run offers "My own domain" without a way to finish it | High | M |
+| EN-5 | Most screens have no component tests | High | M |
+| EN-6 | A candidate with no full release reports "Could not reach GitHub" | Med | S |
+| EN-7 | Setup failure text sends users to an administrator prompt | Med | S |
+| EN-8 | The app does not link to the user guide | Med | S |
+| EN-9 | Form errors are not tied to their fields | Med | S |
+| EN-10 | The user guide does not say how to collect information for a report | Med | S |
+| EN-11 | The generic error says nothing useful | Med | M |
+| EN-12 | Activity search covers only the rows already loaded | Med | M |
+| EN-13 | Rate and upload limits cannot be changed in the app | Med | M |
+| EN-14 | The control panel keeps no log | Med | M |
+| EN-15 | Two security packages are below the coverage target | Med | M |
+| EN-16 | Start-up times are not recorded | Med | M |
+| EN-17 | First run cannot type a port | Low | S |
+| EN-18 | Success messages vanish after four seconds | Low | S |
+| EN-19 | The chosen folder has no usable accessible name | Low | S |
+| EN-20 | Activity does not say when its live updates fail | Low | S |
+| EN-21 | Dates and times ignore the Windows format settings | Low | S |
+| EN-22 | The user guide has no pictures | Low | M |
+| EN-23 | Setup rollback and the stop check have no unit tests | Med | L |
+| EN-24 | First run and the site form repeat the same logic | Low | M |
+| EN-25 | A few very long files and functions | Low | M |
+
+No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
+
+## Items
+
+### EN-1: "cannot be rewritten" is too strong
+
+- **Problem:** `security.audit.what` says the log cannot be rewritten. SE-13 shows that someone who can write the file can rewrite it.
+- **Change:** after the SE-13 fix (pull request 45), word the sentence to match what the check really proves. Update the user guide with it.
+- **Files:** `frontend/src/lib/i18n/en.ts`, `docs/USER_GUIDE.md`
+- **Value / effort:** High / S. **Earliest:** after 1.0.0 (sooner if the owner counts it as part of SE-13).
+
+### EN-2: No Start menu entry
+
+- **Problem:** after install, the app opens only from the notification area icon, or from a downloaded copy. Users who quit the icon or turn off "Start at sign-in" have no obvious way back.
+- **Change:** setup adds an all-users Start menu shortcut and uninstall removes it. Amend ADR-0010 and the install window's list of changes.
+- **Files:** `internal/setup/`, `docs/adr/0010-setup-role.md`, `frontend/src/lib/i18n/en.ts`
+- **Value / effort:** High / S. **Earliest:** after 1.0.0. The notification work (ADR-0014) also adds a shortcut; do both together.
+
+### EN-3: "View history" does not show the history
+
+- **Problem:** the button on the Security page opens Backups, which lists settings versions. The change history entries are shown nowhere, although `audit.list` returns the chain report.
+- **Change:** a read-only, paged list of entries, shown as text through `VisibleText`. Until then, rename the button.
+- **Files:** `frontend/src/screens/Security.svelte`, `frontend/src/lib/api.ts`, `internal/supervisor/control.go`
+- **Value / effort:** High / M. **Earliest:** after 1.0.0.
+
+### EN-4: First run and "My own domain"
+
+- **Problem:** the choice is disabled until a token is set, and the screen has no way to set one. With a token, the site is saved with no hostname, so it is not online.
+- **Change:** link to the token settings from step 2, and ask for the hostname before "Go live".
+- **Files:** `frontend/src/screens/FirstRun.svelte`, `frontend/src/lib/i18n/en.ts`
+- **Value / effort:** High / M. **Earliest:** after 1.0.0.
+
+### EN-5: Screens without tests
+
+- **Problem:** only Activity and the setup window have component tests. Sites, site detail, site form, first run, Settings, Security and Backups have none.
+- **Change:** tests with the existing fake API, starting with the confirmation flow, form validation and the token field being cleared.
+- **Files:** `frontend/src/screens/`, `frontend/src/lib/fake.ts`
+- **Value / effort:** High / M. **Earliest:** after 1.0.0.
+
+### EN-6: Misleading update message on a candidate
+
+- **Problem:** with no full release published, the check reports a network problem (a known behaviour in the rc.1 notes).
+- **Change:** give "no release found" its own problem code and sentence.
+- **Files:** `internal/update/`, `internal/supervisor/update.go`, `frontend/src/lib/setup.ts`, `en.ts`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0.
+
+### EN-7: Unhelpful setup failure text
+
+- **Problem:** `setup.code.1` says to run setup from an administrator prompt to see why.
+- **Change:** point to Event Viewer and the `SoireeHost Setup` source.
+- **Files:** `frontend/src/lib/i18n/en.ts`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0.
+
+### EN-8: No help link
+
+- **Problem:** the known links are the project page, the security policy and two Cloudflare pages. None opens the user guide or its troubleshooting section.
+- **Change:** add a fixed "user guide" link, ideally for the installed version's tag, in Settings and next to problem states.
+- **Files:** `internal/gui/local.go`, `frontend/src/screens/Settings.svelte`, `en.ts`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0.
+
+### EN-9: Form errors and assistive technology
+
+- **Problem:** the site form shows one message at the bottom. The field is not marked invalid or focused.
+- **Change:** set `aria-invalid` and `aria-describedby` on the field and move focus to it.
+- **Files:** `frontend/src/screens/SiteForm.svelte`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0.
+
+### EN-10: Reporting a problem
+
+- **Problem:** the guide asks for versions and steps but does not say where the logs are, who can read them, or what to remove before sharing (paths, hostnames, visitor addresses).
+- **Change:** a short section in the guide.
+- **Files:** `docs/USER_GUIDE.md`, `SECURITY.md`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0.
+
+### EN-11: Generic errors
+
+- **Problem:** many actions fall back to "Something went wrong. Try again." when the error carries no message.
+- **Change:** a fallback per action that says what did not happen and where to look.
+- **Files:** `frontend/src/screens/*.svelte`, `frontend/src/lib/errors.ts`, `en.ts`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0.
+
+### EN-12: Activity search
+
+- **Problem:** the text filter runs over loaded rows only, so an older match looks like "no requests". The typed text is lower-cased, but the host is compared as logged.
+- **Change:** send the search to the supervisor with a length limit, or say that only loaded rows are searched. Compare the host without regard to case.
+- **Files:** `frontend/src/screens/Activity.svelte`, `internal/ipc/control.go`, `internal/logread/`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0.
+
+### EN-13: Limits have no controls
+
+- **Problem:** the Security page says 300 requests a minute "unless you change it for a site", but the site form has no rate or upload field.
+- **Change:** add the fields, with the existing confirmation for weaker values, or change the sentence.
+- **Files:** `frontend/src/screens/SiteForm.svelte`, `en.ts`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0.
+
+### EN-14: No control panel log
+
+- **Problem:** the panel writes no log, so a failed window, tray or binding call leaves nothing to look at.
+- **Change:** a small, size-capped per-user log with fixed fields and no secrets or visitor data (S-18, S-40).
+- **Files:** `internal/gui/`, `internal/redact/`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0.
+
+### EN-15: Coverage floors
+
+- **Problem:** `internal/ipc` (floor 80) and `internal/secrets` (floor 83) sit below the plan's 85% (GOE-5).
+- **Change:** test the missing error paths and raise the floors.
+- **Files:** `build/check-coverage.ps1`, the two packages
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0, if the Phase 7 sign-off leaves it open.
+
+### EN-16: Start-up times
+
+- **Problem:** nothing records how long the services take to be ready or the first window takes to show, so a slowdown (for example from loading the firewall rules) would go unnoticed.
+- **Change:** log time-to-ready once per start and report it from the installed-system tests before tuning anything.
+- **Files:** `internal/supervisor/`, `internal/worker/`, `internal/waf/`, `internal/e2e/`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0.
+
+### EN-17: First run port entry
+
+- **Problem:** first run offers only the list of listening ports; "Add site" also accepts a typed port.
+- **Change:** share the port field between the two.
+- **Files:** `frontend/src/screens/FirstRun.svelte`, `SiteForm.svelte`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0.
+
+### EN-18: Short-lived success messages
+
+- **Problem:** success toasts close after 4 seconds, which can be too short for screen reader or magnifier users. Errors stay.
+- **Change:** pause on hover and focus, or lengthen the time.
+- **Files:** `frontend/src/lib/state.svelte.ts`, `frontend/src/components/Toasts.svelte`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0.
+
+### EN-19: Folder path labelling
+
+- **Problem:** the site form puts `aria-labelledby` on a plain `span`, which screen readers may ignore, and first run gives the path no label.
+- **Change:** use a labelled read-only output tied to the "Choose folder" button.
+- **Files:** `frontend/src/screens/SiteForm.svelte`, `FirstRun.svelte`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0.
+
+### EN-20: Silent live updates
+
+- **Problem:** a failed poll is ignored while the page still says "Updates every 2 seconds". The status line covers only a service that does not answer.
+- **Change:** show that updates have stopped after a few failures.
+- **Files:** `frontend/src/screens/Activity.svelte`, `en.ts`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0.
+
+### EN-21: Date and time format
+
+- **Problem:** times are always formatted as `en-GB`.
+- **Change:** keep English words but follow the user's date order and clock, or record this as a decision.
+- **Files:** `frontend/src/lib/status.ts`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0.
+
+### EN-22: Pictures in the guide
+
+- **Problem:** a first-time user cannot compare the guide with what is on screen.
+- **Change:** a few screenshots with made-up data: the install window, first run, a site's details.
+- **Files:** `docs/USER_GUIDE.md`, `docs/design/`
+- **Value / effort:** Low / M. **Earliest:** after 1.0.0.
+
+### EN-23: Setup rollback tests
+
+- **Problem:** the whole setup rollback and the stop check of install and repair have no unit test (noted in the hand-over).
+- **Change:** put the service and file operations behind a small interface and test failures at each step. System tests stay on CI or a virtual machine.
+- **Files:** `internal/setup/setup_windows.go`, `update_windows.go`
+- **Value / effort:** Med / L. **Earliest:** after 1.0.0.
+
+### EN-24: Repeated panel logic
+
+- **Problem:** first run and the site form each build a whole site object and handle errors their own way, and many screens repeat the same try, toast and busy pattern.
+- **Change:** one function for a new site with defaults, and one helper for running an action.
+- **Files:** `frontend/src/screens/`, `frontend/src/lib/`
+- **Value / effort:** Low / M. **Earliest:** after 1.0.0.
+
+### EN-25: Long files and functions
+
+- **Problem:** `update_windows.go` and `setup_windows.go` are about 700 lines each and `supervisor/control.go` about 650. `gui.Run`, `winsec.StartConfined` and `ipc.RunAgent` exceed 100 lines.
+- **Change:** split by task when next changing them, with tests first. No rewrite for its own sake.
+- **Files:** those named above
+- **Value / effort:** Low / M. **Earliest:** after 1.0.0.
