@@ -41,6 +41,16 @@ export function fakeApi(): Api {
   };
   let revision = 12;
   let offline = false;
+  let mcpOn = true;
+  let approvals = [
+    {
+      id: "4f1c0e9a2b7d6e8f4f1c0e9a2b7d6e8f",
+      method: "site.set_enabled",
+      summary: 'Serve the site "Budget tracker" (budget) again.',
+      requested_at: ago(120),
+      expires: new Date(Date.now() + 8 * 60_000).toISOString(),
+    },
+  ];
   const result = (): ipc.ConfigResult => ({ revision, config: structuredClone(cfg), warnings: ['Site "notes-api" is set to Detect only: attacks are logged but not blocked.'] });
   const status = (): ipc.StatusResult => ({
     version: "0.5.0-dev",
@@ -183,6 +193,17 @@ export function fakeApi(): Api {
     },
     openInstalled: async () => {},
     closeSetup: async () => {},
+    // MCP (ADR-0011): one request waits, for the owner's screen review
+    mcpState: async () => ({ on: mcpOn, pending: approvals.length }),
+    setMCP: async (on) => {
+      mcpOn = on;
+      return { on, pending: approvals.length };
+    },
+    approvals: async () => ({ pending: mcpOn ? approvals : [] }),
+    decideApproval: async (id, approve) => {
+      approvals = approvals.filter((a) => a.id !== id);
+      return { state: approve ? "approved" : "declined" };
+    },
     doctorLocal: async () => [
       { id: "svc.supervisor", group: "services", state: "ok", reason: "ok" },
       { id: "svc.identity", group: "services", state: "ok", reason: "ok" },

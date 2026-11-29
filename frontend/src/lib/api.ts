@@ -48,6 +48,10 @@ export interface Api {
   closeSetup(): Promise<void>;
   doctorRun(): Promise<ipc.DoctorResult>;
   doctorLocal(): Promise<ipc.DoctorCheck[]>;
+  mcpState(): Promise<ipc.MCPGetResult>;
+  setMCP(on: boolean, confirmation: string): Promise<ipc.MCPGetResult>;
+  approvals(): Promise<ipc.ApprovalListResult>;
+  decideApproval(id: string, approve: boolean, confirmation: string): Promise<ipc.ApprovalDecideResult>;
 }
 
 /** The setup actions the control panel may start; the closed set of internal/gui. */
@@ -115,5 +119,9 @@ export async function bindingsApi(): Promise<Api> {
     closeSetup: () => Setup.Close(),
     doctorRun: () => Control.DoctorRun(),
     doctorLocal: () => Control.DoctorLocal(),
+    mcpState: () => Control.MCPState(),
+    setMCP: (on, c) => Control.SetMCP(on, c),
+    approvals: () => Control.Approvals(),
+    decideApproval: (id, ok, c) => Control.DecideApproval(id, ok, c),
   };
 }

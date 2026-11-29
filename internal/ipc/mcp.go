@@ -157,14 +157,15 @@ type MCPSiteResult struct {
 }
 
 // MCPDoctorResult is mcp.doctor: Doctor's checks with closed-set reasons and
-// only the parameters that are not free text (mcpDoctorParams).
+// only the parameters in MCPDoctorParamKeys.
 type MCPDoctorResult struct {
 	Checks []DoctorCheck `json:"checks"`
 }
 
 // MCPDoctorParamKeys are the Doctor result parameters that may reach an AI:
-// ids, counts and closed-set codes. File and folder names are left out.
-var MCPDoctorParamKeys = []string{"site", "rule", "role", "state", "problem", "revision", "breaks", "free_mb"}
+// site ids and the names the user gave them, ports, counts and closed-set
+// codes. File, folder and profile names are left out.
+var MCPDoctorParamKeys = []string{"site", "name", "port", "rule", "role", "state", "problem", "revision", "breaks", "free_mb"}
 
 // MCPSummaryParams selects one site (all if empty) and how many hours back
 // to look (1 to 168; zero means 24).
