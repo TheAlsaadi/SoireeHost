@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/TheAlsaadi/SoireeHost/internal/audit"
+	"github.com/TheAlsaadi/SoireeHost/internal/config"
 	"github.com/TheAlsaadi/SoireeHost/internal/fsutil"
 	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
 	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
@@ -161,19 +162,24 @@ func (s *Supervisor) mcpSet(c winsec.Caller, p *ipc.MCPSetParams) (any, *ipc.Err
 			return nil, e
 		}
 	}
+	if !p.On {
+		// off takes effect even if the setting cannot be saved: calls are
+		// refused and the pipe closes first
+		s.mcp.on.Store(false)
+		s.mcpStopLocked()
+		s.mcp.asks.clear()
+	}
 	if err := s.writeMCPState(p.On); err != nil {
-		return nil, ipc.Errorf(ipc.CodeInternal, "The MCP setting could not be saved.")
+		if !p.On {
+			_ = s.record(actorOf(c.SID), audit.MCPSet, map[string]string{"on": "false", "outcome": "not_saved"})
+		}
+		return nil, ipc.Errorf(ipc.CodeInternal, "The MCP setting could not be saved. MCP is off until the service restarts.")
 	}
 	if p.On {
 		if err := s.mcpStartLocked(); err != nil {
 			_ = s.writeMCPState(false)
 			return nil, ipc.Errorf(ipc.CodeUnavailable, "The MCP pipe could not be opened. Run Repair from the Doctor page, then try again.")
 		}
-	} else {
-		// calls already on the pipe are refused from now on
-		s.mcp.on.Store(false)
-		s.mcpStopLocked()
-		s.mcp.asks.clear()
 	}
 	s.mcp.on.Store(p.On)
 	if err := s.record(actorOf(c.SID), audit.MCPSet, detail); err != nil && p.On {
@@ -273,9 +279,11 @@ func (s *Supervisor) handleMCP(ctx context.Context, c winsec.Caller, method stri
 		return nil, ipc.Errorf(ipc.CodeForbidden, "An AI app may not make this call. Use SoiréeHost's control panel.")
 	}
 	if !s.mcpOn() {
+		_ = s.record(actorOf(c.SID), audit.MCPRefused, map[string]string{"origin": "mcp", "method": method, "outcome": "mcp_off"})
 		return nil, ipc.Errorf(ipc.CodeForbidden, "MCP is turned off in SoiréeHost's Settings.")
 	}
 	if !s.authorize(c) {
+		_ = s.record(actorOf(c.SID), audit.MCPRefused, map[string]string{"origin": "mcp", "method": method, "outcome": "not_admitted"})
 		return nil, ipc.Errorf(ipc.CodeForbidden, "This account may not control SoiréeHost.")
 	}
 	return h(s, ctx, c, params)
@@ -284,6 +292,11 @@ func (s *Supervisor) handleMCP(ctx context.Context, c winsec.Caller, method stri
 // mcpReduce runs one exposure-lowering call and audits it with the origin
 // mcp (ADR-0011 section 6). The call itself writes its own entry too.
 func (s *Supervisor) mcpReduce(c winsec.Caller, method, site string, run func() (any, *ipc.Error)) (any, *ipc.Error) {
+	if method != ipc.MethodMCPOffline && !config.ValidSiteID(site) {
+		// the AI's text never reaches the audit log unchecked
+		_ = s.record(actorOf(c.SID), audit.MCPRefused, map[string]string{"origin": "mcp", "method": method, "outcome": "invalid_site"})
+		return nil, ipc.Errorf(ipc.CodeInvalid, "That is not a valid site id. get_status lists them.")
+	}
 	before, _ := s.current()
 	res, e := run()
 	detail := map[string]string{"origin": "mcp", "method": method, "outcome": "ok"}

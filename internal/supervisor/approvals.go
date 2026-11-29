@@ -35,7 +35,11 @@ const (
 
 type approval struct {
 	ipc.Approval
-	raw   json.RawMessage // the call's params as validated
+	raw json.RawMessage // the call's params as validated
+	// basis is, for site.put, the site as it was when the AI asked ("" if
+	// new): approving replaces the whole site, so a site the user changed
+	// since is not overwritten with the AI's older copy
+	basis string
 	state string
 	ended time.Time
 	busy  bool // an approve is running it
@@ -93,7 +97,7 @@ func (as *approvals) pending() []ipc.Approval {
 	return out
 }
 
-func (as *approvals) add(method, summary string, raw json.RawMessage) (ipc.Approval, *ipc.Error) {
+func (as *approvals) add(method, summary string, raw json.RawMessage, basis string) (ipc.Approval, *ipc.Error) {
 	var b [approvalIDLength]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return ipc.Approval{}, ipc.Errorf(ipc.CodeInternal, "Could not store the request.")
@@ -112,7 +116,7 @@ func (as *approvals) add(method, summary string, raw json.RawMessage) (ipc.Appro
 	}
 	now := as.now()
 	a := &approval{ID: hex.EncodeToString(b[:]), Method: method, Summary: summary, RequestedAt: now, Expires: now.Add(ipc.ApprovalTTL),
-		raw: raw, state: ipc.ApprovalPending}
+		raw: raw, basis: basis, state: ipc.ApprovalPending}
 	as.items[a.ID] = a
 	return a.Approval, nil
 }
@@ -205,7 +209,7 @@ func (s *Supervisor) approvalRequest(c winsec.Caller, p *ipc.ApprovalRequestPara
 	}
 	params, err := ipc.DecodeParams(p.Method, p.Params)
 	if err != nil {
-		return nil, ipc.Errorf(ipc.CodeInvalid, "The call's params are not valid for %s.", p.Method)
+		return refuse("invalid_params", ipc.Errorf(ipc.CodeInvalid, "The call's params are not valid for %s.", p.Method))
 	}
 	if paramsConfirmation(params) != "" {
 		// S-38: MCP never carries a confirmation token
@@ -217,18 +221,35 @@ func (s *Supervisor) approvalRequest(c winsec.Caller, p *ipc.ApprovalRequestPara
 	}
 	summary, e := approvalSummary(rec.Config, params)
 	if e != nil {
-		return nil, e
+		return refuse("invalid_"+e.Code, e)
+	}
+	basis := ""
+	if sp, ok := params.(*ipc.SitePutParams); ok {
+		basis = siteBasis(rec.Config, sp.Site.ID)
 	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, ipc.Errorf(ipc.CodeInternal, "Could not store the request.")
 	}
-	a, e := s.mcp.asks.add(p.Method, summary, raw)
+	a, e := s.mcp.asks.add(p.Method, summary, raw, basis)
 	if e != nil {
-		return nil, e
+		return refuse("cap", e)
 	}
 	_ = s.record(actorOf(c.SID), audit.ApprovalRequest, map[string]string{"origin": "mcp", "method": p.Method, "approval": a.ID})
 	return ipc.ApprovalRequestResult{ID: a.ID, Expires: a.Expires}, nil
+}
+
+// siteBasis is a site's settings as JSON, or "" if there is no such site.
+func siteBasis(cfg config.Config, id string) string {
+	site, ok := siteNamed(cfg, id)
+	if !ok {
+		return ""
+	}
+	b, err := json.Marshal(site)
+	if err != nil {
+		return "?"
+	}
+	return string(b)
 }
 
 func siteNamed(cfg config.Config, id string) (config.Site, bool) {
@@ -299,16 +320,17 @@ func approvalSummary(cfg config.Config, params any) (string, *ipc.Error) {
 		if err := next.Validate(); err != nil {
 			return "", ipc.Errorf(ipc.CodeInvalid, "Those settings are not valid: %v", err)
 		}
-		if !exists {
-			return "Add the site " + siteLabel(p.Site) + " (" + p.Site.Type + ").", nil
-		}
-		// compare with the site as it would be saved, defaults filled in
+		// the site as it would be saved, defaults filled in; the summary
+		// gives the values, so the user sees what would go on the internet
 		proposed := next.Sites[slices.IndexFunc(next.Sites, func(x config.Site) bool { return x.ID == p.Site.ID })]
+		if !exists {
+			return "Add the site " + siteLabel(proposed) + ": " + strings.Join(fieldValues(proposed, changedFields(config.Site{}, proposed)), "; ") + ".", nil
+		}
 		changed := changedFields(old, proposed)
 		if len(changed) == 0 {
 			return "", ipc.Errorf(ipc.CodeInvalid, "That is how the site is set up already.")
 		}
-		return "Change the site " + siteLabel(old) + ": " + strings.Join(changed, ", ") + ".", nil
+		return "Change the site " + siteLabel(old) + ": " + strings.Join(fieldValues(proposed, changed), "; ") + ".", nil
 	}
 	return "", ipc.Errorf(ipc.CodeInvalid, "That call cannot be requested.")
 }
@@ -330,6 +352,33 @@ func changedFields(a, b config.Site) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// maxShownValue bounds one value in an approval's summary.
+const maxShownValue = 160
+
+// fieldValues gives each named field with its new value as JSON, cut to
+// maxShownValue characters.
+func fieldValues(site config.Site, keys []string) []string {
+	m := siteFields(site)
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		v, ok := m[k]
+		if !ok {
+			out = append(out, k+" removed")
+			continue
+		}
+		out = append(out, k+" = "+truncateRunes(string(v), maxShownValue))
+	}
+	return out
+}
+
+func truncateRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }
 
 func siteFields(s config.Site) map[string]json.RawMessage {
@@ -364,6 +413,16 @@ func (s *Supervisor) approvalDecide(ctx context.Context, c winsec.Caller, p *ipc
 	if err != nil {
 		s.mcp.asks.release(a, ipc.ApprovalFailed)
 		return nil, ipc.Errorf(ipc.CodeInternal, "The stored request could not be read.")
+	}
+	if sp, ok := params.(*ipc.SitePutParams); ok {
+		rec, rerr := s.current()
+		if rerr != nil || siteBasis(rec.Config, sp.Site.ID) != a.basis {
+			s.mcp.asks.release(a, ipc.ApprovalFailed)
+			detail["decision"] = ipc.ApprovalFailed
+			detail["outcome"] = "changed_since"
+			_ = s.record(actorOf(c.SID), audit.ApprovalDecide, detail)
+			return nil, ipc.Errorf(ipc.CodeUnavailable, "The site changed after the AI app asked, so this request no longer fits. The AI app can ask again.")
+		}
 	}
 	setConfirmation(params, p.Confirmation)
 	res, he := policies[a.Method].handle(s, ctx, c, params)
