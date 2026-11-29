@@ -20,6 +20,7 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
   | 41 | `claude/update-restart-race` | UPD-1 |
   | 44 | `claude/after-rc1-low-findings` | the Low findings and CR-4 to CR-7 |
   | [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) | `claude/doctor-build` | Doctor, stacked on 45. **Held until `v1.0.0` is released**, not only the rc.1 tag (section 5). |
+  | [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) | `claude/clever-rubin-fc307a` | MCP server (ADR-0011), stacked on 56. **Held until `v1.0.0` is released**, and merged after 56 (section 5). |
 
 - **CI:** the fuzz run 46010926821 on `03f57bb` passed (23 targets, 47 jobs, no crash). Pull requests 45 and 56 were green on 29 Nov; look again with `gh pr checks 45`.
 - **Combining the four:** two places needed code changes, listed in pull request 45 and in the `docs/HISTORY.md` on its branch (`winsec.applyDescriptor` and `setup` `rollback`).
@@ -233,15 +234,16 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 | Order | Item | ADR | State |
 | --- | --- | --- | --- |
 | 1 | Doctor | 0012 | Built, in draft pull request 56 |
-| 2 | MCP server | 0011 | **The next build** |
-| 3 | Tailscale Funnel | 0013 | Design; see the upstream issue below |
+| 2 | MCP server | 0011 | Built, in draft pull request 58 |
+| 3 | Tailscale Funnel | 0013 | **The next build**; see the upstream issue below |
 | 4 | Notifications | 0014 | Design; the toast spike comes first |
 | 5 | Password-protected sites | 0015 | Design |
 | 6 | Scheduled backups | 0016 | Design |
 | 7 | App runner | 0017 | Design |
 
 - **Doctor (56):** `code-review` at `high` and a security review done, CI green, and the screen approved by the owner on 29 Nov 2026 (the pull request's text, written before the approval, still lists it as awaiting). Left, from its description: installed-system tests (tag `e2e`) with the no-outbound capture, and the owner's VM check.
-- **Merge order:** pull request 45 after the rc.1 tag; then 56 **only after `v1.0.0` is released**. Before that, change its base to `main`, bring it up to date and confirm CI. Never merge 56 into `after-rc1-integration`.
+- **MCP server (58):** all seven slices built (stdio role, fourth pipe with allow-list, summary-only read tools, audited reduce tools, approval requests in the panel, the off-by-default switch, docs), `differential-review` done, CI green including isolation (run 46225014815). Left, from its description: the VM check that setup turns MCP off, and a test with a real AI app against an installed copy.
+- **Merge order:** pull request 45 after the rc.1 tag; then 56, then 58, **only after `v1.0.0` is released**. Before that, change its base to `main`, bring it up to date and confirm CI. Never merge 56 into `after-rc1-integration`.
 - **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. It is a public post: get the owner's go-ahead first.
 
 ## 6. Owner decisions on record
