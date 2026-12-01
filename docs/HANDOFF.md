@@ -8,22 +8,11 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 
 ## 1. Current state (1 Dec 2026)
 
-- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5: `v1.0.0-rc.1` is **tagged on `976d470` and waits as a draft pre-release** (release run 46600542295). Next: the VM install and uninstall checks, publish, then section 4. `docs/HISTORY.md` has the record.
-- **Merged:** everything up to pull request 55, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37), the test fix 42, the hand-over and tag decision (46, 48, 50) and the post-1.0 designs (section 5).
-- **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
-
-  | Pull request | Branch | Content |
-  | --- | --- | --- |
-  | [45](https://github.com/TheAlsaadi/SoireeHost/pull/45) | `after-rc1-integration` | **40, 39, 41 and 44 merged together. Merge this one** (section 4). Those four were **closed as superseded by 45** on 29 Nov 2026 (owner); their branches are kept. |
-  | 40 | `claude/winsec-medium-fixes-323c28` | SE-02, SE-04, SE-06, SE-08, SE-09 |
-  | 39 | `claude/audit-medium-fixes-e66f53` | SE-13, SE-15 |
-  | 41 | `claude/update-restart-race` | UPD-1 |
-  | 44 | `claude/after-rc1-low-findings` | the Low findings and CR-4 to CR-7 |
-  | [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) | `claude/doctor-build` | Doctor, stacked on 45. **Held until `v1.0.0` is released**, not only the rc.1 tag (section 5). |
-  | [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) | `claude/clever-rubin-fc307a` | MCP server (ADR-0011), stacked on 56. **Held until `v1.0.0` is released**, and merged after 56 (section 5). |
-
-- **CI:** the fuzz run 46010926821 on `03f57bb` passed (23 targets, 47 jobs, no crash). Pull requests 45 and 56 were green on 29 Nov; look again with `gh pr checks 45`.
-- **Combining the four:** two places needed code changes, listed in pull request 45 and in the `docs/HISTORY.md` on its branch (`winsec.applyDescriptor` and `setup` `rollback`).
+- Phases 0 to 6 are done. Phase 7: stages 1 to 4 done, and **`v1.0.0-rc.1` is published** as a pre-release: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.0-rc.1 (tag on `976d47000be23921d3ba6ed37d6200b8284d6730`, release run 46600542295).
+- **Pull request 45 is merged** (merge commit `6cb260c`, 1 Dec 2026), with the fixes of 40, 39, 41 and 44. Its checks were green.
+- **Next: the owner's sign-off on Phase 7, and EN-1 and EN-4 (`docs/BACKLOG.md`) before `v1.0.0`.** The other open steps are in section 4.
+- **Held until `v1.0.0` is released** (section 5): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor, now based on `main`) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
+- Seen in the rc.1 VM check, not failures: the Apps entry shows no icon; the permission prompt says "Unknown publisher" (unsigned); SmartScreen was not exercised. Evidence on the owner's PC: `C:\Users\moham\SoireeHost-review-artifacts\rc1-vm`.
 
 ## 2. The soak
 
@@ -75,7 +64,7 @@ One small pull request: the soak result (dates, availability, peak memory per ro
 
 ## 3. Tag `v1.0.0-rc.1`
 
-**State, 1 Dec 2026: tagged, draft verified, not published.** Done below: the commit check, the tag, the approval, the release notes on the draft, the hash and attestation checks (files in `%USERPROFILE%\Downloads\soireehost-rc1`). **Left:** in the VM restored to "clean", install the draft's `soireehost.exe` and check the two install and uninstall items of the checklist (owner); then publish with the last two commands of this section; then section 4 (pull request 45 is still unmerged). After publishing, update the Status section of `CLAUDE.md`.
+**Done, 1 Dec 2026:** tagged, checked, tried in the VM and published. What follows is kept as the pattern for `v1.0.0`.
 
 **Needs: a passed soak and the owner's go-ahead.** The standing go-ahead does not cover a release, and only the owner may create `v*` tags.
 
@@ -212,21 +201,7 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 
 ## 4. After the tag
 
-1. **Preferred route: merge pull request 45** with a merge commit (not squash). 39, 40, 41 and 44 are closed as superseded, so nothing else needs merging; 39's branch has one extra empty commit (a CI trigger) that 45 does not need. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
-
-   ```powershell
-   gh pr ready 45
-   ```
-
-   ```powershell
-   gh pr checks 45 --watch
-   ```
-
-   ```powershell
-   gh pr merge 45 --auto --merge
-   ```
-
-   **Fallback only, if 45 cannot be used:** reopen the four closed drafts and merge them one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
+1. **Done (1 Dec 2026):** pull request 45 merged with a merge commit, `6cb260c`.
 2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
 3. Ask the owner (record each answer in `docs/HISTORY.md`):
    - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
