@@ -6,9 +6,9 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 
 **Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (71% used on 28 Nov at about 21:30 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
 
-## 1. Current state (29 Nov 2026)
+## 1. Current state (1 Dec 2026)
 
-- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, fuzzing in stage 4 passed, **the 72-hour soak is running**, and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released. `docs/HISTORY.md` has the record.
+- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released: **the pre-tag check found files it does not expect and waits for the owner** (section 3). `docs/HISTORY.md` has the record.
 - **Merged:** everything up to pull request 55, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37), the test fix 42, the hand-over and tag decision (46, 48, 50) and the post-1.0 designs (section 5).
 - **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
 
@@ -26,6 +26,8 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 - **Combining the four:** two places needed code changes, listed in pull request 45 and in the `docs/HISTORY.md` on its branch (`winsec.applyDescriptor` and `setup` `rollback`).
 
 ## 2. The soak
+
+**Passed, recorded 1 Dec 2026** (`docs/HISTORY.md`; results in `C:\Users\moham\SoireeHost-soak-results\run`). What follows is kept for a rerun. Still open: restoring the owner's PC (below), if the owner has not done it.
 
 - **Where:** the VirtualBox VM "SoireeHost-check" on the owner's PC, started from its "clean" snapshot. It runs without Claude.
 - **Candidate:** Release dry run 46011058681 on `03f57bb` (`0.0.0-dryrun.24`). Kit: `C:\Users\moham\SoireeHost-soak-kit` (`soireehost.exe` SHA-256 `aeb0f84c2c2e16a7066585613190fb68ae8dc6fdadd7fe16e6a3d48d212dea91`, `e2e.test.exe` SHA-256 `c29c2868ecf1430a762ffc1a61fc44992dcb4714f551d1a7a7deed0c0f1b9bfd`, `SHA256SUMS`, `SOAK-INSTRUCTIONS.md`).
@@ -102,6 +104,8 @@ The only program code it may show is the SE-03 move: `internal/winsec/acl_window
 | `CLAUDE.md` | notes for Claude sessions |
 | `.claude/skills/soireehost-conventions/SKILL.md` | notes for Claude sessions |
 | `.claude/skills/soireehost-conventions/references/windows-security.md` | notes for Claude sessions |
+
+**Result on 1 Dec 2026, `main` `eb1a993`: stopped, no tag.** The 7 files above are unchanged since `b741d0b`, but six more appear: `README.md` (pull request 64, documentation) and `build/spikes/toast/{activator,main,shortcut,toast,winrt}.go` (the toast spike, a separate `main` package that nothing imports and `build/build.ps1` does not build). Neither looks like a program change, but the owner decides before anything is tagged.
 
 **If any other file appears, or one of these has changed again, stop and ask the owner.** To see the program change itself:
 

@@ -81,6 +81,8 @@ Plant canary tokens as the tunnel token and in site config, run the app through 
 
 72 hours serving a static site and a proxied app under steady load, with tunnel drops and service restarts injected every few hours. Pass: no crash, memory and handle counts flat after warm-up, every request served or cleanly failed.
 
+Last run: passed, ended 1 Dec 2026, on `03f57bb`, with one static site through quick share (`TestSoak`; figures in `docs/HISTORY.md`).
+
 ## Phase 3 plan (tunnel, ADR-0007)
 
 | Area | Type | What |
