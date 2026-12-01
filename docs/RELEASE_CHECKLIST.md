@@ -39,21 +39,21 @@ VirtualBox on this PC runs on top of Hyper-V. Take snapshots with the VM powered
 
 - [x] Download the draft's files. `SHA256SUMS` matches every file. (rc.1, 1 Dec 2026: all four listed files match; the manifest's size and SHA-256 match `soireehost.exe`.)
 - [x] `gh attestation verify soireehost.exe --repo TheAlsaadi/SoireeHost` passes. (rc.1, 1 Dec 2026: passed, with `--source-ref refs/tags/v1.0.0-rc.1`.)
-- [ ] Install the draft's `soireehost.exe` on a clean Windows 11 VM: install window, Windows prompt, Apps entry, a site live through quick share in under 5 minutes.
+- [x] Install the draft's `soireehost.exe` on a clean Windows 11 VM: install window, Windows prompt, Apps entry, a site live through quick share in under 5 minutes. (rc.1, 1 Dec 2026: passed; the quick share link answered 200 4 min 19 s after opening the installer.)
 - [ ] On a VM running the previous release, the update is found, Install update raises one prompt, the new version runs, the control panel reopens, and the settings are kept (S-64; the first release has no previous one, so this starts with the second).
-- [ ] Uninstall on the VM leaves no service, firewall rule, Apps entry or program file (moved files are gone after a restart).
+- [x] Uninstall on the VM leaves no service, firewall rule, Apps entry or program file (moved files are gone after a restart). (rc.1, 1 Dec 2026: passed, settings kept by default.)
 
 ## Publish
 
 A release candidate (`vX.Y.Z-rc.N`) is published as a GitHub pre-release (owner decision, 21 Nov 2026). `releases/latest` skips pre-releases, so installs on a candidate are not offered a later candidate; they are offered the next full release. A later candidate is installed by hand over the earlier one.
 
-- [ ] Publish the draft. From now on, every install's daily check finds it.
+- [x] Publish the draft. From now on, every install's daily check finds it. (rc.1: published 1 Dec 2026, 08:37:08 UTC, as a pre-release, so no install's check finds it.)
 
 ## After publishing
 
 - [ ] `https://github.com/TheAlsaadi/SoireeHost/releases/latest/download/manifest.json` serves the new manifest.
 - [ ] A VM on the previous release shows "Update ready" after Check now.
-- [ ] HISTORY.md records the release, its workflow run and the checks above.
+- [x] HISTORY.md records the release, its workflow run and the checks above. (rc.1, 1 Dec 2026. The two items above do not apply to a candidate: the `releases/latest` manifest address answered 404.)
 
 ## If a published release is bad
 
