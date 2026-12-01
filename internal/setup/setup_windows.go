@@ -24,6 +24,7 @@ import (
 	"github.com/TheAlsaadi/SoireeHost/internal/supervisor"
 	"github.com/TheAlsaadi/SoireeHost/internal/version"
 	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
+	"github.com/TheAlsaadi/SoireeHost/internal/winsec/sdparse"
 )
 
 // Layout is where setup puts things.
@@ -94,7 +95,9 @@ func Install(l Layout) error {
 		return err
 	}
 	// a running install holds the binary open; stop it before replacing it
-	stopInstalled()
+	if err := requireStopped(); err != nil {
+		return err
+	}
 	if err := copyBinary(img, self, l.Exe()); err != nil {
 		return fmt.Errorf("copying the program: %w", err)
 	}
@@ -133,8 +136,9 @@ func Repair(l Layout) error {
 	if err := winsec.EnablePrivileges("SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege"); err != nil {
 		return err
 	}
+	// SeDebugPrivilege lets setup wait for each service's process to end
+	_ = winsec.EnablePrivileges("SeDebugPrivilege")
 	if !child {
-		_ = winsec.EnablePrivileges("SeDebugPrivilege")
 		rolled, err := recoverUpdate(l, sid)
 		if err != nil {
 			return err
@@ -145,7 +149,9 @@ func Repair(l Layout) error {
 		}
 	}
 	// cloudflared.exe is open while the tunnel runs
-	stopInstalled()
+	if err := requireStopped(); err != nil {
+		return err
+	}
 	if err := installSteps(l, sid); err != nil {
 		return err
 	}
@@ -188,7 +194,11 @@ func installSteps(l Layout, sid string) error {
 func openSelf(self, user string) (*os.File, error) {
 	allowed := []string{winsec.SIDSystem, winsec.SIDAdministrators, user, winsec.SIDTrustedInstaller, winsec.SIDCreatorOwner, winsec.SIDOwnerRights}
 	for _, p := range []string{filepath.Dir(self), self} {
-		if err := winsec.CheckWriters(p, allowed...); err != nil {
+		if err := winsec.CheckWriters(p, allowed...); errors.Is(err, winsec.ErrLinkInPath) {
+			return nil, fail(CodeUnsafeSource, fmt.Errorf("refusing to install from %s, because it is reached through a link or junction (%w); "+
+				"copy soireehost.exe to a plain folder that only you and administrators can change, and run setup from there",
+				filepath.Dir(self), err))
+		} else if err != nil {
 			return nil, fail(CodeUnsafeSource, fmt.Errorf("refusing to install from %s, because another account could replace the program there (%w); "+
 				"copy soireehost.exe to a folder only you and administrators can change, such as your Downloads folder, and run setup from there",
 				filepath.Dir(self), err))
@@ -256,7 +266,7 @@ func replaceProgram(src, dst string) error {
 // makeFolders creates %ProgramData%\SoireeHost and its subfolders with the
 // ADR-0006 descriptors.
 func makeFolders(root, caller string) error {
-	sup, web, tun := winsec.ServiceSID(winsec.SupervisorService), winsec.ServiceSID(winsec.WebService), winsec.ServiceSID(winsec.TunnelService)
+	sup, web, tun := winsec.SupervisorAccount(), winsec.WebAccount(), winsec.TunnelAccount()
 	p := supervisor.Paths{Root: root}
 	// Every folder gets an explicit owner, so nothing created earlier by
 	// another account keeps an owner's rights. Secrets are owned by SYSTEM:
@@ -284,7 +294,7 @@ func makeFolders(root, caller string) error {
 		if err := winsec.ForceSDDL(root, steps[0].sddl); err != nil {
 			return fmt.Errorf("%s: %w", root, err)
 		}
-		if err := checkContents(root, caller, sup, web, tun); err != nil {
+		if err := checkContents(root, caller, string(sup), string(web), string(tun)); err != nil {
 			return err
 		}
 	} else {
@@ -418,19 +428,15 @@ func Report(cmd Command, err error) {
 	}
 }
 
-// stopInstalled stops the three services if they exist, supervisor first.
-func stopInstalled() {
-	m, err := mgr.Connect()
-	if err != nil {
-		return
+// requireStopped stops the installed services before their files or folders
+// are changed. One that does not stop ends the action, as in apply-update
+// (sharp-edges finding SE7-8); those that did stop are started again.
+func requireStopped() error {
+	if stopServices() {
+		return nil
 	}
-	defer m.Disconnect() //nolint:errcheck // nothing to do on failure
-	for _, spec := range services {
-		if s, err := m.OpenService(spec.name); err == nil {
-			stopAndWait(s)
-			_ = s.Close()
-		}
-	}
+	_ = startSupervisor()
+	return fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
 }
 
 func writeControlUsers(root, user string) error {
@@ -442,8 +448,8 @@ func writeControlUsers(root, user string) error {
 	// depends on the elevated token's default owner (which is the user's own
 	// account on a full administrator token) or on an earlier file's.
 	p := supervisor.Paths{Root: root}.ControlUsersFile()
-	sup := winsec.ServiceSID(winsec.SupervisorService)
-	sddl := "O:" + winsec.SIDAdministrators + "D:P(A;;FA;;;" + winsec.SIDSystem + ")(A;;FA;;;" + winsec.SIDAdministrators + ")(A;;FR;;;" + sup + ")"
+	sup := winsec.SupervisorAccount()
+	sddl := "O:" + winsec.SIDAdministrators + "D:P(A;;FA;;;" + winsec.SIDSystem + ")(A;;FA;;;" + winsec.SIDAdministrators + ")(A;;FR;;;" + string(sup) + ")"
 	return winsec.WriteFileSDDL(p, sddl, b)
 }
 
@@ -499,7 +505,7 @@ func configureService(s *mgr.Service, spec serviceSpec) error {
 		}
 		return s.SetRecoveryActionsOnNonCrashFailures(true)
 	}
-	sd, err := windows.SecurityDescriptorFromString(winsec.WorkerServiceSDDL(winsec.ServiceSID(winsec.SupervisorService)))
+	sd, err := windows.SecurityDescriptorFromString(winsec.WorkerServiceSDDL(winsec.SupervisorAccount()))
 	if err != nil {
 		return err
 	}
@@ -645,6 +651,16 @@ func stopAndWait(s *mgr.Service) bool {
 			if st, err = s.Query(); err != nil {
 				return false
 			}
+			if st.ProcessId != 0 {
+				pid = st.ProcessId
+			}
+			// a service that was still starting refused the stop; ask
+			// again once it runs
+			if st.State == svc.Running {
+				if c, err := s.Control(svc.Stop); err == nil {
+					st = c
+				}
+			}
 		}
 		if st.State != svc.Stopped {
 			return false
@@ -678,7 +694,7 @@ func takeBack(root string) error {
 	if err := winsec.EnablePrivileges("SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege"); err != nil {
 		return err
 	}
-	sd, err := windows.SecurityDescriptorFromString("O:" + winsec.SIDAdministrators + "D:P(A;OICI;FA;;;" + winsec.SIDAdministrators + ")")
+	d, err := sdparse.Parse("O:" + winsec.SIDAdministrators + "D:P(A;OICI;FA;;;" + winsec.SIDAdministrators + ")")
 	if err != nil {
 		return err
 	}
@@ -692,7 +708,7 @@ func takeBack(root string) error {
 		if !e.IsDir() && e.Links > 1 {
 			return nil
 		}
-		if err := windows.SetKernelObjectSecurity(e.Handle, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION, sd); err != nil {
+		if err := windows.SetKernelObjectSecurity(e.Handle, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION, d.SD); err != nil {
 			return fmt.Errorf("taking ownership of %s: %w", filepath.Join(root, e.Rel), err)
 		}
 		return nil

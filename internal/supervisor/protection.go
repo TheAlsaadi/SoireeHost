@@ -26,11 +26,39 @@ const maxNamedPaths = 10
 type weakenings struct {
 	sentences []string
 	tags      []string
+	// bound is what a confirmation token is bound to, one entry for each
+	// sentence: the sentence itself, unless it may differ between two calls
+	// for the same change (addVarying).
+	bound []string
 }
 
 func (w *weakenings) add(tag, sentence string) {
-	w.tags = append(w.tags, tag)
+	w.addVarying(tag, sentence, sentence)
+}
+
+// addVarying is add for a sentence that may read differently when the call
+// is repeated with its confirmation: the token is bound to bound instead.
+func (w *weakenings) addVarying(tag, sentence, bound string) {
+	if !slices.Contains(w.tags, tag) {
+		w.tags = append(w.tags, tag)
+	}
 	w.sentences = append(w.sentences, sentence)
+	w.bound = append(w.bound, bound)
+}
+
+// addSite adds the weakenings found for one site of a change that covers
+// several, naming the site in each sentence (code review finding CR-4).
+func (w *weakenings) addSite(id string, from weakenings) {
+	prefix := fmt.Sprintf("Site %q: ", id)
+	for _, tag := range from.tags {
+		if !slices.Contains(w.tags, tag) {
+			w.tags = append(w.tags, tag)
+		}
+	}
+	for i, s := range from.sentences {
+		w.sentences = append(w.sentences, prefix+s)
+		w.bound = append(w.bound, prefix+from.bound[i])
+	}
 }
 
 // quickShares adds a sentence for each quick share that next runs and cur
@@ -116,6 +144,13 @@ func (w *weakenings) headers(cur, next config.Config) {
 	w.add("headers", strings.Join(parts, " "))
 }
 
+// scanRequestFor is what the exposure check of a static site looks at. A
+// check stands only for a site that still asks for the same one when it is
+// saved (sharp-edges finding SE7-3).
+func scanRequestFor(site config.Site) ipc.ScanRequest {
+	return ipc.ScanRequest{Root: site.Static.Root, AllowWellKnown: site.AllowWellKnown}
+}
+
 // exposureCheck runs the exposure check on a static site that is about to go
 // live (ADR-0008). A folder that cannot be checked is not put live: the
 // call fails. Files that would be served and look like secrets are a
@@ -124,7 +159,7 @@ func (s *Supervisor) exposureCheck(site config.Site, w *weakenings, detail map[s
 	if site.Type != config.TypeStatic || site.Static == nil || !site.Enabled {
 		return nil, nil, nil
 	}
-	m, err := s.web.scan(ipc.ScanRequest{Root: site.Static.Root, AllowWellKnown: site.AllowWellKnown}, scanWait)
+	m, err := s.web.scan(scanRequestFor(site), scanWait)
 	switch {
 	case errors.Is(err, errWorkerDown):
 		return nil, nil, ipc.Errorf(ipc.CodeUnavailable,
@@ -145,7 +180,13 @@ func (s *Supervisor) exposureCheck(site config.Site, w *weakenings, detail map[s
 		}
 	}
 	if blocked > 0 {
-		warn = append(warn, fmt.Sprintf("The folder holds %d file(s) or folder(s) that are never served, such as .env or private keys (listed in the exposure report). Consider moving them out of the site folder.", blocked))
+		// the report lists only so many of these, so a full list means
+		// there may be more (code review finding CR-6)
+		count := strconv.Itoa(blocked)
+		if blocked >= sitecheck.MaxBlockedFindings {
+			count = "at least " + count
+		}
+		warn = append(warn, fmt.Sprintf("The folder holds %s file(s) or folder(s) that are never served, such as .env or private keys (listed in the exposure report). Consider moving them out of the site folder.", count))
 	}
 	if rep.Incomplete {
 		// a folder that could not be checked completely may serve secrets
@@ -162,8 +203,16 @@ func (s *Supervisor) exposureCheck(site config.Site, w *weakenings, detail map[s
 			}
 			names = append(names, f.Path)
 		}
-		w.add("exposed_files", fmt.Sprintf("The folder holds %d file(s) that look like secrets and would be served to anyone: %s.",
-			len(served), strings.Join(names, ", ")))
+		sentence := fmt.Sprintf("The folder holds %d file(s) that look like secrets and would be served to anyone: %s.",
+			len(served), strings.Join(names, ", "))
+		bound := sentence
+		if rep.Incomplete {
+			// a check cut off by its time limit may stop elsewhere next
+			// time, so the confirmation does not depend on which files it
+			// reached (code review finding CR-5)
+			bound = "files that look like secrets would be served, in a folder not checked completely"
+		}
+		w.addVarying("exposed_files", sentence, bound)
 		detail["exposed"] = strconv.Itoa(len(served))
 	}
 	return rep, warn, nil

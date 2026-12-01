@@ -52,19 +52,20 @@ func (p Paths) Updates() string { return filepath.Join(p.Root, "updates") }
 // ControlUsersFile lists the accounts setup allowed on the control pipe.
 func (p Paths) ControlUsersFile() string { return filepath.Join(p.Config(), "control-users.json") }
 
-// Identity holds the SIDs of the three service accounts.
+// Identity holds the SIDs of the three service accounts, each of its own
+// type so that two cannot be swapped (review finding SE-06).
 type Identity struct {
-	Supervisor string
-	Web        string
-	Tunnel     string
+	Supervisor winsec.SupervisorSID
+	Web        winsec.WebSID
+	Tunnel     winsec.TunnelSID
 }
 
 // ServiceIdentity is the production identity: the three virtual accounts.
 func ServiceIdentity() Identity {
 	return Identity{
-		Supervisor: winsec.ServiceSID(winsec.SupervisorService),
-		Web:        winsec.ServiceSID(winsec.WebService),
-		Tunnel:     winsec.ServiceSID(winsec.TunnelService),
+		Supervisor: winsec.SupervisorAccount(),
+		Web:        winsec.WebAccount(),
+		Tunnel:     winsec.TunnelAccount(),
 	}
 }
 
@@ -191,8 +192,10 @@ func New(opts Options) (*Supervisor, error) {
 	if err := os.MkdirAll(opts.Paths.Audit(), 0o700); err != nil {
 		return nil, err
 	}
-	al, rep, err := audit.Open(filepath.Join(opts.Paths.Audit(), "audit.log"))
-	if err != nil {
+	// a broken chain is reported through auditRep, not fatal: refusing to
+	// start would let anyone who can damage the file stop the service (SE-13)
+	al, rep, err := audit.Open(filepath.Join(opts.Paths.Audit(), "audit.log"), secretAnchor{sec})
+	if err != nil && !errors.Is(err, audit.ErrBroken) {
 		return nil, err
 	}
 	users, err := readControlUsers(opts.Paths.ControlUsersFile())
@@ -200,11 +203,11 @@ func New(opts Options) (*Supervisor, error) {
 		return nil, err
 	}
 	s := &Supervisor{opts: opts, store: store, secrets: sec, audit: al, auditRep: rep, users: users, started: time.Now(), conf: newConfirmations(nil)}
-	s.web = newWorkerMgr(s, ipc.RoleWeb, winsec.WebService, opts.Identity.Web)
-	s.tunnel = newWorkerMgr(s, ipc.RoleTunnel, winsec.TunnelService, opts.Identity.Tunnel)
+	s.web = newWorkerMgr(s, ipc.RoleWeb, winsec.WebService, string(opts.Identity.Web))
+	s.tunnel = newWorkerMgr(s, ipc.RoleTunnel, winsec.TunnelService, string(opts.Identity.Tunnel))
 	if opts.Updates != nil {
 		s.upd = newUpdater(opts.Paths.Updates(), opts.Version, *opts.Updates, s.updatesEnabled,
-			func(action string, detail map[string]string) { _ = s.record(winsec.SIDSystem, action, detail) })
+			func(action audit.Action, detail map[string]string) { _ = s.record(audit.System, action, detail) })
 	}
 	return s, nil
 }
@@ -248,7 +251,7 @@ func (s *Supervisor) controlSDDL() string {
 
 // Run serves until ctx ends, then stops both workers.
 func (s *Supervisor) Run(ctx context.Context) error {
-	_ = s.record(winsec.SIDSystem, "supervisor.start", map[string]string{"version": s.opts.Version, "audit_ok": fmt.Sprint(s.auditOK())})
+	_ = s.record(audit.System, audit.SupervisorStart, map[string]string{"version": s.opts.Version, "audit_ok": fmt.Sprint(s.auditOK())})
 	webLn, err := ipc.Listen(s.opts.Pipes.Web, winsec.WorkerPipeSDDL(s.opts.Identity.Supervisor, s.opts.Identity.Web))
 	if err != nil {
 		return err
@@ -284,7 +287,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	err = ipc.ServeControl(runCtx, ctlLn, s.authorize, s.handle)
 	cancel()
 	wg.Wait()
-	_ = s.record(winsec.SIDSystem, "supervisor.stop", nil)
+	_ = s.record(audit.System, audit.SupervisorStop, nil)
 	return err
 }
 
@@ -312,7 +315,7 @@ func (s *Supervisor) publishPipes() error {
 // record writes an audit entry. A failure to audit is reported by status and
 // returned; it never stops the supervisor. Callers that make a weakening
 // change undo it when the entry cannot be written (S-32).
-func (s *Supervisor) record(actor, action string, detail map[string]string) error {
+func (s *Supervisor) record(actor audit.Actor, action audit.Action, detail map[string]string) error {
 	if _, err := s.audit.Append(actor, action, detail); err != nil {
 		s.auditMu.Lock()
 		s.auditRep.Breaks = append(s.auditRep.Breaks, audit.Break{Reason: "could not write: " + err.Error()})
