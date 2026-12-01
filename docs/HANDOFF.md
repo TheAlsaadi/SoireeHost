@@ -8,7 +8,7 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 
 ## 1. Current state (1 Dec 2026)
 
-- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released: the owner accepted the extra files the pre-tag check found (section 3). `docs/HISTORY.md` has the record.
+- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5: `v1.0.0-rc.1` is **tagged on `976d470` and waits as a draft pre-release** (release run 46600542295). Next: the VM install and uninstall checks, publish, then section 4. `docs/HISTORY.md` has the record.
 - **Merged:** everything up to pull request 55, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37), the test fix 42, the hand-over and tag decision (46, 48, 50) and the post-1.0 designs (section 5).
 - **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
 
@@ -74,6 +74,8 @@ Memory integrity, virtualization-based security and hypervisor launch were turne
 One small pull request: the soak result (dates, availability, peak memory per role, candidate hashes) in the Phase 7 section of `docs/HISTORY.md`; the rows of `docs/SECURITY_CHECKLIST.md` whose evidence includes a fuzz target, naming run 46010926821; the Status section of `CLAUDE.md`; this file. Pull request 45 also edits `docs/HISTORY.md`, so expect to keep both sides when it is merged.
 
 ## 3. Tag `v1.0.0-rc.1`
+
+**State, 1 Dec 2026: tagged, draft verified, not published.** Done below: the commit check, the tag, the approval, the release notes on the draft, the hash and attestation checks (files in `%USERPROFILE%\Downloads\soireehost-rc1`). **Left:** in the VM restored to "clean", install the draft's `soireehost.exe` and check the two install and uninstall items of the checklist (owner); then publish with the last two commands of this section; then section 4 (pull request 45 is still unmerged). After publishing, update the Status section of `CLAUDE.md`.
 
 **Needs: a passed soak and the owner's go-ahead.** The standing go-ahead does not cover a release, and only the owner may create `v*` tags.
 
