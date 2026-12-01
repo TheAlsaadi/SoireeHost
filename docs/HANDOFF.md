@@ -8,7 +8,7 @@ Final hand-over from the old account, 29 Nov 2026. The Claude subscription that 
 
 ## 1. Current state (1 Dec 2026)
 
-- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released: **the pre-tag check found files it does not expect and waits for the owner** (section 3). `docs/HISTORY.md` has the record.
+- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, stage 4 passed (fuzzing and **the 72-hour soak**), and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released: the owner accepted the extra files the pre-tag check found (section 3). `docs/HISTORY.md` has the record.
 - **Merged:** everything up to pull request 55, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37), the test fix 42, the hand-over and tag decision (46, 48, 50) and the post-1.0 designs (section 5).
 - **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
 
@@ -105,7 +105,14 @@ The only program code it may show is the SE-03 move: `internal/winsec/acl_window
 | `.claude/skills/soireehost-conventions/SKILL.md` | notes for Claude sessions |
 | `.claude/skills/soireehost-conventions/references/windows-security.md` | notes for Claude sessions |
 
-**Result on 1 Dec 2026, `main` `eb1a993`: stopped, no tag.** The 7 files above are unchanged since `b741d0b`, but six more appear: `README.md` (pull request 64, documentation) and `build/spikes/toast/{activator,main,shortcut,toast,winrt}.go` (the toast spike, a separate `main` package that nothing imports and `build/build.ps1` does not build). Neither looks like a program change, but the owner decides before anything is tagged.
+**Result on 1 Dec 2026, `main` `eb1a993`: stopped, no tag.** The 7 files above are unchanged since `b741d0b`, but six more appear: `README.md` (pull request 64, documentation) and `build/spikes/toast/{activator,main,shortcut,toast,winrt}.go` (the toast spike, a separate `main` package that nothing imports and `build/build.ps1` does not build). Neither is a program change: `build/build.ps1`, which `release.yml` runs, compiles only `./cmd/soireehost`, whose dependencies hold no spike package.
+
+**Owner decisions, 1 Dec 2026** (answers relayed by the orchestrating session):
+
+- "Yes, tag it": the six files above are accepted extras.
+- "Fix first": `cross-spawn` is updated for GHSA-ghv9-86vm-4v8m before the tag, so `frontend/package-lock.json` is an accepted extra too (`package.json` is unchanged).
+
+So the accepted list is the 7 files above and these 7. Any other file still stops the tag.
 
 **If any other file appears, or one of these has changed again, stop and ask the owner.** To see the program change itself:
 
