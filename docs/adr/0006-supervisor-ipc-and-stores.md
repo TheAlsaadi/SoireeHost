@@ -90,9 +90,9 @@ No method takes a command line, and the only path any method accepts is a site f
 - **Secrets (S-40).** `secrets\<name>.bin` holds `CryptProtectData` output under the supervisor's account (not machine scope), with fixed per-purpose entropy and `CRYPTPROTECT_UI_FORBIDDEN`. `secrets\<name>.json` holds only the time it was set. The value never appears in config, logs, audit entries or errors.
 - **Audit (S-36).** `logs\audit\audit.log` is JSON lines: `{seq, time, actor, action, detail, prev, hash}`, where `hash` is the SHA-256 of the entry without `hash`, and `prev` is the previous entry's hash. The file is opened for append only. `actor` is always a SID and `action` a name from a closed set; `detail` keys that name a secret (`token`, `password`, `secret`, `key`, `credential` and the like) are refused, so a secret value cannot be filed under an obvious name (SE-15). Before every append the sequence number and hash of the entry being written (the anchor) are saved in the secrets store (SE-13, see *Audit anchor* below). At start, and on every `audit.list`, the chain is verified and checked against the anchor; a break is reported (at start through `audit_ok` and the Security page; the supervisor still starts), not repaired. What this detects is listed under *Audit anchor*.
 
-### Audit anchor (SE-13, SE-15; amendment proposed 28 Nov 2026)
+### Audit anchor (SE-13, SE-15; amendment proposed 28 Nov 2026, accepted 3 Dec 2026)
 
-**Status of this section:** Proposed, for the owner to accept after rc.1. The rest of the record stays Accepted.
+**Status of this section:** Accepted (owner, 3 Dec 2026): option 1 below, the anchor in the DPAPI secrets store as implemented, is the choice for 1.0.0. Options 2 and 3 are not chosen; they stay listed so a later release can add either. The rest of the record stays Accepted.
 
 The hash chain starts from a fixed genesis and uses no key, so on its own it shows edits, removals and reorderings *inside* the file, but not a file cut short, deleted, or rewritten with every hash recomputed: each of those still chains (review finding SE-13). The earlier wording, "a removal is reported", overstated it.
 
@@ -116,13 +116,13 @@ Who can do the undetected cases: the audit folder grants the supervisor append a
 
 Upgrade: a log written before the anchor existed opens without a break. The first start writes an `audit.anchored` entry (reason `missing`, `from_seq` the last entry) and anchors the log from then on. Older entries stay as they are; their actor and action strings are unchanged, so nothing needs migrating.
 
-Options the owner may choose instead of, or on top of, the implemented one:
+Options the owner could have chosen instead of, or on top of, the implemented one (1 was chosen on 3 Dec 2026; 2 and 3 are not chosen):
 
-1. **Anchor in the DPAPI secrets store (implemented).** No new mechanism, no dependency, no setup change. Limits as above.
-2. **Also write the anchor to the Windows Application event log on every append.** Clearing that log is itself logged (event 104), so an administrator could not erase the anchor's history silently, and the entries are readable without SoiréeHost. Costs: an event source must be registered by setup (an administrator step, done on CI and in the VM), the event log has its own retention limits, and every control change adds an event the owner may not want.
-3. **Key the chain (HMAC with a DPAPI-protected key) instead of a plain SHA-256.** Stops a rehash by anyone who cannot use the supervisor's DPAPI key, but on its own still misses a cut or a deletion, so it would come on top of option 1, not instead of it. Costs: a key to protect and to keep across reinstalls, or the old log stops verifying.
+1. **Anchor in the DPAPI secrets store (implemented; chosen, 3 Dec 2026).** No new mechanism, no dependency, no setup change. Limits as above.
+2. **Also write the anchor to the Windows Application event log on every append (not chosen).** Clearing that log is itself logged (event 104), so an administrator could not erase the anchor's history silently, and the entries are readable without SoiréeHost. Costs: an event source must be registered by setup (an administrator step, done on CI and in the VM), the event log has its own retention limits, and every control change adds an event the owner may not want.
+3. **Key the chain (HMAC with a DPAPI-protected key) instead of a plain SHA-256 (not chosen).** Stops a rehash by anyone who cannot use the supervisor's DPAPI key, but on its own still misses a cut or a deletion, so it would come on top of option 1, not instead of it. Costs: a key to protect and to keep across reinstalls, or the old log stops verifying.
 
-Recommended: option 1 for 1.0.0; option 2 if the owner wants the anchor's history to survive an administrator.
+Decision (owner, 3 Dec 2026): option 1 for 1.0.0. Option 2 remains the answer if the owner later wants the anchor's history to survive an administrator.
 
 ### Worker self-limits (S-21, S-24)
 

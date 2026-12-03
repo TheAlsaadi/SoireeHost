@@ -202,12 +202,12 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 ## 4. After the tag
 
 1. **Done (1 Dec 2026):** pull request 45 merged with a merge commit, `6cb260c`.
-2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
-3. Ask the owner (record each answer in `docs/HISTORY.md`):
-   - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
-   - confirm the Low findings pull request 44 accepts without a fix: SE7-4, SE7-5, S12V-1, S12V-4.
+2. **Started (3 Dec 2026, 07:13 UTC):** the long fuzz workflow (`fuzz-long.yml`) from `main` `14ae501`, run 47056179019, because the merged fixes change code that fuzz targets read. Record its result in `docs/HISTORY.md` when it finishes (every target needs both halves green, as in run 46010926821).
+3. **Both answered (owner, 3 Dec 2026), recorded in `docs/HISTORY.md`:**
+   - the *Audit anchor* section of ADR-0006 is Accepted with option 1 (the DPAPI secrets store, as implemented); options 2 and 3 are not chosen;
+   - the Low findings SE7-4, SE7-5, S12V-1 and S12V-4 are accepted for 1.0 without a fix.
 4. Settle the remaining Phase 7 items:
-   - S-03, S-04, S-06, S-21, S-64 and S-73 read "Partial" in `docs/SECURITY_CHECKLIST.md`. S-73 needs the tag run; S-64 needs the update from rc.1 to 1.0.0.
+   - `docs/SECURITY_CHECKLIST.md`: S-03, S-04, S-06, S-21 and S-73 are now Pass (3 Dec 2026; CI on `main` `14ae501`, and for S-73 the rc.1 tag run 46600542295 and its provenance attestation). Only **S-64** reads "Partial": it needs the update from rc.1 to 1.0.0 checked in the VM. For the owner to accept on S-03 and S-06: tunnel-token mode with a real hostname is not verified (no domain).
    - Coverage below the 85% target (GOE-5): `internal/ipc` 80.1% (floor 80), `internal/secrets` 83.3% (floor 83) in `build/check-coverage.ps1`.
    - The user guide no longer says the change history "cannot be rewritten" and now points to the releases page. After pull request 45 merges SE-13, update the guide's change-history text and its known-issues section, and check the same claim in the app (`security.audit.what`, EN-1 in `docs/BACKLOG.md`).
    - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.

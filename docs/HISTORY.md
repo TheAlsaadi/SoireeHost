@@ -252,3 +252,13 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - VM check (a session the owner chose ran it, in the VM restored to "clean"): passed. A quick share link answered 200 4 min 19 s after opening the installer (limit 5 min); Apps listed 1.0.0-rc.1; uninstall left no service, firewall rule, Apps entry or program file after a restart, and kept the settings. Observed: no icon on the Apps entry, "Unknown publisher" at the prompt, SmartScreen not exercised.
   - `releases/latest/download/manifest.json` answers 404, as expected while only a candidate exists.
 - Pull request 45 (the fixes of 40, 39, 41 and 44) merged into `main` as `6cb260c` after the tag.
+- Owner's decisions of 3 Dec 2026 (the two questions of `docs/HANDOFF.md` section 4, step 3):
+  - ADR-0006, *Audit anchor*: accepted with option 1, the anchor in the DPAPI secrets store as implemented, for 1.0.0. Options 2 (also write the anchor to the Windows event log) and 3 (an HMAC-keyed chain) are not chosen and stay listed in the ADR.
+  - The Low findings SE7-4, SE7-5, S12V-1 and S12V-4 are accepted for 1.0 without a fix, for the reasons recorded above (pull request 44).
+- Long fuzz run: `fuzz-long.yml`, run 47056179019, started 3 Dec 2026 07:13 UTC from `main` `14ae501` (the merged fixes change code the targets read). Its result is recorded here when it finishes.
+- `docs/SECURITY_CHECKLIST.md`, rows left Partial settled (3 Dec 2026; CI evidence: `main` `14ae501`, push run 46616256209 of 1 Dec 2026 and scheduled run 47018000646 of 3 Dec 2026, every job green; run 46616256209's Isolation log shows `TestQuickShareOverInternet`, `TestWorkersAreConfined` and `TestFirewallOnInstalledSystem` passing):
+  - S-04, S-21: now Pass, every part had evidence.
+  - S-03, S-06: now Pass. For the owner to accept: tunnel-token mode with a real hostname is not verified (no domain, decision of 14 Nov 2026; tested against a stand-in for cloudflared; the release notes say so). Neither row's listed tests need a hostname.
+  - S-73: now Pass. The rc.1 tag run 46600542295 wrote the SBOMs and `SHA256SUMS` (all in the published pre-release) and attested `soireehost.exe` (SHA-256 `1f86735d8415f39a607c73c073244f83b3708cf365ac2b8e4edb75961f95b7de`): GitHub's attestations API returns a SLSA provenance v1 statement built by `release.yml@refs/tags/v1.0.0-rc.1` in that run, and `gh attestation verify` passed on 1 Dec 2026.
+  - S-64: stays Partial until the update from rc.1 to 1.0.0 is checked in the VM (`docs/RELEASE_CHECKLIST.md`).
+  - The Phase 7 checkbox "Every S-requirement links to a passing test or a recorded manual check" stays open for S-64 alone; the owner's sign-off is also still open, so no `docs/PLAN.md` box changed.
