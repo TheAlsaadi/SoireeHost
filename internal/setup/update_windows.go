@@ -285,6 +285,30 @@ func moveFile(src, dst string) error {
 	return windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
 }
 
+// programMoveWait is how long a program file's rename is retried while
+// another program holds the file open.
+var programMoveWait = 20 * time.Second
+
+// moveProgramFile renames one of the program files an update swaps. A file
+// scanned by an antivirus program just after it was written or renamed is
+// held open for a moment, and Windows then refuses the rename; that is
+// tried again for up to programMoveWait instead of failing the update or
+// its rollback at once (the CI failure of 3 Dec 2026, run 47066271974).
+// The error names both files.
+func moveProgramFile(src, dst string) error {
+	deadline := time.Now().Add(programMoveWait)
+	for {
+		err := moveFile(src, dst)
+		if err == nil {
+			return nil
+		}
+		if (!errors.Is(err, windows.ERROR_SHARING_VIOLATION) && !errors.Is(err, windows.ERROR_ACCESS_DENIED)) || time.Now().After(deadline) {
+			return fmt.Errorf("moving %s to %s: %w", filepath.Base(src), filepath.Base(dst), err)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
 func exists(p string) bool {
 	_, err := os.Lstat(p)
 	return err == nil
@@ -343,14 +367,14 @@ func deleteAtRestart(p string) {
 // control panels and this process still run from it.
 func swapIn(l Layout) error {
 	if exists(l.Cloudflared()) {
-		if err := moveFile(l.Cloudflared(), l.Cloudflared()+prevSuffix); err != nil {
+		if err := moveProgramFile(l.Cloudflared(), l.Cloudflared()+prevSuffix); err != nil {
 			return err
 		}
 	}
-	if err := moveFile(l.Exe(), l.Exe()+prevSuffix); err != nil {
+	if err := moveProgramFile(l.Exe(), l.Exe()+prevSuffix); err != nil {
 		return err
 	}
-	return moveFile(l.Exe()+newSuffix, l.Exe())
+	return moveProgramFile(l.Exe()+newSuffix, l.Exe())
 }
 
 // errKeptCopyMismatch: the kept binary is not this update's, which trying
@@ -387,12 +411,12 @@ func restoreFiles(l Layout, oldHash string) error {
 			continue
 		}
 		if exists(f) {
-			if err := moveFile(f, f+failedSuffix); err != nil {
+			if err := moveProgramFile(f, f+failedSuffix); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		}
-		if err := moveFile(prev, f); err != nil {
+		if err := moveProgramFile(prev, f); err != nil {
 			errs = append(errs, err)
 		}
 	}
