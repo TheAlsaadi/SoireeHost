@@ -129,6 +129,14 @@ export function megabytes(bytes: number): number {
 }
 
 /** A site id made from its name: lower-case letters, digits and dashes. */
+/** Hostnames typed one per line, or separated by spaces or commas, in lower case. The supervisor validates them (S-06). */
+export function parseHostnames(text: string): string[] {
+  return text
+    .split(/[\s,]+/)
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export function idFromName(name: string, taken: string[]): string {
   const base =
     name

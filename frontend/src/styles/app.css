@@ -183,6 +183,10 @@ body {
   min-block-size: 0;
 }
 
+.screen[hidden] {
+  display: none;
+}
+
 .screen-head {
   display: flex;
   align-items: center;
