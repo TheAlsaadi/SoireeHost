@@ -10,6 +10,9 @@
   import { licences } from "../lib/licences";
   import { versionLabel } from "../lib/version";
 
+  // Set while Settings was opened from first run (EN-4): a way back to it.
+  let { onreturn }: { onreturn?: () => void } = $props();
+
   let secret = $state<ipc.SecretStatus | undefined>();
   let signIn = $state(false);
   let busy = $state(false);
@@ -119,6 +122,14 @@
   <div class="screen-head">
     <h1>{t("settings.title")}</h1>
   </div>
+  {#if onreturn}
+    <div class="panel return-panel">
+      <p class="check-what" id="s-return-help">{t("first.backToSetupHelp")}</p>
+      <div class="actions">
+        <button class="button button-primary" type="button" aria-describedby="s-return-help" onclick={onreturn}>{t("first.backToSetup")}</button>
+      </div>
+    </div>
+  {/if}
   <div class="checklist-scroll">
     <section class="group" aria-labelledby="s-tunnel">
       <h2 id="s-tunnel">{t("settings.tunnel")}</h2>

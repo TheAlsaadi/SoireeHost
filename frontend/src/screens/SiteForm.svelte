@@ -5,7 +5,7 @@
   import { api, type config } from "../lib/api";
   import { t } from "../lib/i18n";
   import { Declined, app, applyConfig, refreshPorts, refreshStatus, toastDone, toastError, withConfirmation } from "../lib/state.svelte";
-  import { idFromName, proxyPort, proxyTarget } from "../lib/status";
+  import { idFromName, parseHostnames, proxyPort, proxyTarget } from "../lib/status";
   import { errorText, toApiError } from "../lib/errors";
 
   let {
@@ -83,10 +83,7 @@
         id: site?.id ?? idFromName(name, taken),
         name: name.trim(),
         enabled: site?.enabled ?? true,
-        hostnames: hostnames
-          .split(/[\s,]+/)
-          .map((h) => h.trim().toLowerCase())
-          .filter(Boolean),
+        hostnames: parseHostnames(hostnames),
         type: kind,
         static: kind === "static" ? { root, directory_listing: listing } : null,
         proxy: kind === "proxy" ? { target: proxyTarget(n, app.ports), allow_lan: false } : null,
