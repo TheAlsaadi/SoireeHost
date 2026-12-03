@@ -151,9 +151,15 @@ func checkLeftForRestart(t *testing.T) {
 		if !leftForRestart(e.Name()) {
 			continue
 		}
-		full := filepath.Join(l.ProgramDir, e.Name())
-		if !slices.ContainsFunc(pending, func(p string) bool { return strings.EqualFold(strings.TrimPrefix(p, `\??\`), full) }) {
-			t.Errorf("%s was left in the program folder and is not marked for deletion at the next restart", full)
+		full := strings.ToLower(filepath.Join(l.ProgramDir, e.Name()))
+		if !slices.ContainsFunc(pending, func(p string) bool { return strings.HasSuffix(strings.ToLower(p), full) }) {
+			var ours []string
+			for _, p := range pending {
+				if strings.Contains(strings.ToLower(p), "soireehost") {
+					ours = append(ours, p)
+				}
+			}
+			t.Errorf("%s was left in the program folder and is not marked for deletion at the next restart; pending renames naming SoiréeHost: %q", full, ours)
 		}
 	}
 }
