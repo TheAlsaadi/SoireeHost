@@ -1,0 +1,138 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
+	"github.com/TheAlsaadi/SoireeHost/internal/setup"
+	"github.com/TheAlsaadi/SoireeHost/internal/update"
+)
+
+// TestUpdateRollbackRestoresSystem runs after TestApplyUpdate (same CI step,
+// 1.1.0 installed) and checks that each way an update can fail partway
+// leaves the whole system as it was before the update: program files and
+// folder, services, data-folder descriptors, Apps entry, event sources,
+// firewall rules and settings, with the journal and the settings snapshot
+// handled as ADR-0010 and code review finding CR-7 describe.
+//
+//   - killed after the services stopped, before the swap: the next repair
+//     removes the leftovers and runs as usual;
+//   - a new version whose own repair ran (rewriting the Apps entry, the
+//     services and the folders) but whose supervisor does not start: the
+//     running setup puts everything back and exits with code 22;
+//   - killed after the swap, then a rollback that cannot move a file because
+//     another program holds it open: the journal stays at rolling_back with
+//     the settings snapshot, setup exits with code 1, and the next repair,
+//     once the file is free, finishes the rollback and puts back the
+//     settings changed meanwhile.
+func TestUpdateRollbackRestoresSystem(t *testing.T) {
+	if os.Getenv("SOIREEHOST_UPDATE_E2E") != "1" {
+		t.Skip("set SOIREEHOST_UPDATE_E2E=1; runs after TestApplyUpdate")
+	}
+	setupPrivileges(t)
+	l := layout(t)
+	keyText, err := os.ReadFile(os.Getenv("SOIREEHOST_UPDATE_KEY")) //nolint:gosec // G703: the CI job names its own test key file
+	if err != nil {
+		t.Fatal(err)
+	}
+	priv, err := update.ParsePrivateKey(string(keyText))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(updateBins, name)) // #nosec G304 -- test builds
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	v120fail, v120 := bin("1.2.0-fail.exe"), bin("1.2.0.exe")
+	if got := runningVersion(t); got != "1.1.0" {
+		t.Fatalf("installed version %s, want 1.1.0 from TestApplyUpdate", got)
+	}
+	waitAllRunning(t)
+	before := snapshotState(t)
+	t.Cleanup(func() { clearStaged(t) })
+
+	back := func(what string) {
+		t.Helper()
+		waitAllRunning(t)
+		if got := runningVersion(t); got != "1.1.0" {
+			t.Fatalf("%s: the supervisor runs %s, want 1.1.0", what, got)
+		}
+		compareState(t, what, before, snapshotState(t))
+		checkLeftForRestart(t)
+	}
+
+	t.Run("killed before the swap", func(t *testing.T) {
+		stageUpdate(t, sign(t, "1.2.0", v120, priv), v120, "1.2.0")
+		if code := runSetup(t, []string{"SOIREEHOST_TEST_KILL_AT=stopped"}, "apply-update"); code != 99 {
+			t.Fatalf("apply-update exited %d, want the test kill code 99", code)
+		}
+		if !exists(l.JournalPath()) || !exists(l.Exe()+".new") {
+			t.Fatal("no journal or staged program after the interruption")
+		}
+		if code := runSetup(t, nil, "repair"); code != setup.CodeOK {
+			t.Fatalf("repair after the interruption exited %d", code)
+		}
+		clearStaged(t)
+		back("killed before the swap, then repaired")
+	})
+
+	t.Run("new version fails after its own setup", func(t *testing.T) {
+		stageUpdate(t, sign(t, "1.2.0", v120fail, priv), v120fail, "1.2.0")
+		if code := runSetup(t, nil, "apply-update"); code != setup.CodeRolledBack {
+			t.Fatalf("apply-update exited %d, want %d", code, setup.CodeRolledBack)
+		}
+		if ev := lastSetupEvent(t); !strings.Contains(ev, "update.rollback") {
+			t.Errorf("no update.rollback warning in the event log:\n%s", ev)
+		}
+		clearStaged(t)
+		back("rolled back after the new version's setup")
+	})
+
+	t.Run("rollback retried after a held file", func(t *testing.T) {
+		stageUpdate(t, sign(t, "1.2.0", v120, priv), v120, "1.2.0")
+		if code := runSetup(t, []string{"SOIREEHOST_TEST_KILL_AT=swapped"}, "apply-update"); code != 99 {
+			t.Fatalf("apply-update exited %d, want the test kill code 99", code)
+		}
+		// another program reads the new soireehost.exe, so the rollback
+		// cannot move it out of the way
+		release := holdOpen(t, l.Exe())
+		if code := runSetup(t, nil, "repair"); code != setup.CodeFailed {
+			t.Fatalf("repair with the new program held open exited %d, want %d", code, setup.CodeFailed)
+		}
+		b, err := os.ReadFile(l.JournalPath())
+		if err != nil {
+			t.Fatalf("the journal is gone after a rollback that could not finish: %v", err)
+		}
+		if j, err := setup.DecodeJournal(b); err != nil || j.Step != setup.StepRollingBack {
+			t.Fatalf("journal step %q (%v), want %q", j.Step, err, setup.StepRollingBack)
+		}
+		if !exists(l.RollbackDir()) {
+			t.Fatal("the settings snapshot is gone although the files were not put back (CR-7)")
+		}
+		// The version being undone runs meanwhile; a setting changed now
+		// is not kept, because the settings go back with the old files.
+		if got := runningVersion(t); got != "1.2.0" {
+			t.Fatalf("while the rollback waits the supervisor runs %s, want 1.2.0", got)
+		}
+		if err := call(t, control(t), ipc.MethodTunnelOffline, ipc.OfflineParams{Offline: true}, nil); err != nil {
+			t.Fatalf("going offline: %v", err)
+		}
+		if snapshotState(t)["settings current.json"] == before["settings current.json"] {
+			t.Fatal("going offline did not change the settings")
+		}
+		release()
+		if code := runSetup(t, nil, "repair"); code != setup.CodeRolledBack {
+			t.Fatalf("repair once the file is free exited %d, want %d", code, setup.CodeRolledBack)
+		}
+		clearStaged(t)
+		back("rollback finished by the next repair")
+	})
+}

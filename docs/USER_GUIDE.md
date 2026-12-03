@@ -108,7 +108,7 @@ The **Security** page shows what protects your PC and sites right now. The **Act
 - **Backups > Export settings** saves your sites and settings to a file. The tunnel token is never included. **Import settings** brings them back.
 - **Backups > Earlier versions** keeps the last ten versions of your settings; **Restore** goes back to one.
 - **Start at sign-in** keeps the SoiréeHost icon in the notification area after you sign in. Your sites are served by Windows services either way, even when the window and icon are closed.
-- Changes to settings are recorded in a change history. **Security > Change history** shows whether its entries still check out; it does not list them. The check is not proof against tampering: someone with administrator rights on the PC could rewrite the history so that it still passes (SE-13 under [Known issues](#known-issues-in-100-rc1)).
+- Changes to settings are recorded in a change history. **Security > Change history** says whether its entries still check out; it does not list them. Every entry is chained to the one before it, and SoiréeHost keeps a copy of the latest entry in its encrypted store. A changed, removed or cut-off entry, a deleted history and a rewritten one are all found and reported on that page, and SoiréeHost keeps working. The check cannot stop someone with full control of the PC (administrator or SYSTEM rights): they could also forge the saved copy, or delete the history and the copy together, which looks like a new install. See [Known issues](#known-issues).
 
 ## Updates
 
@@ -175,12 +175,11 @@ Start with the status line at the top of the window and the site's details. They
 
 For other problems, open an issue on GitHub with your SoiréeHost version (**Settings > About**), your Windows version and the steps that cause it. For a security problem, use the private route in [SECURITY.md](../SECURITY.md) instead.
 
-## Known issues in 1.0.0-rc.1
-
-The full text is in the [release notes](release-notes/v1.0.0-rc.1.md).
+## Known issues
 
 - A permanent address with a tunnel token has not been verified with a real hostname.
 - No independent security review or paid audit has been done.
 - Private sites (Cloudflare Access) are not part of 1.0. Every site you publish is public.
-- Seven findings of Medium severity from the project's own review are open: SE-02, SE-04, SE-06, SE-08, SE-09, SE-13 and SE-15. They are to be fixed before 1.0.0. SE-13 is the change history limit described under [Settings and backups](#settings-and-backups).
-- UPD-1: rarely, an update is rolled back although nothing is wrong with it, if SoiréeHost's background service failed and restarted in the minute before. Your previous version and settings are put back. Install the update again.
+- The change history shows tampering with the file, not tampering by someone with full control of the PC (see [Settings and backups](#settings-and-backups)). Protecting a PC against its own administrator is outside what SoiréeHost does.
+
+Fixed since 1.0.0-rc.1 (the [release candidate's notes](release-notes/v1.0.0-rc.1.md) list them as known issues): the seven Medium findings of the project's own review, SE-02, SE-04, SE-06, SE-08, SE-09, SE-13 and SE-15, and UPD-1, where an update could be rolled back although nothing was wrong with it. If you run the release candidate, update to the next version to get them.

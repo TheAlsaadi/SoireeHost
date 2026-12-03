@@ -18,9 +18,9 @@ Set-StrictMode -Version Latest
 $floors = [ordered]@{
   "internal/config"    = 85.0
   "internal/sitecheck" = 85.0
-  "internal/secrets"   = 83.0
+  "internal/secrets"   = 93.0
   "internal/update"    = 85.0
-  "internal/ipc"       = 80.0
+  "internal/ipc"       = 85.0
   "internal/audit"     = 85.0
 }
 $module = "github.com/TheAlsaadi/SoireeHost/"
