@@ -81,8 +81,10 @@ func TestSetupStopCheck(t *testing.T) {
 			exeAfter, cfAfter := fileID(t, l.Exe()), fileID(t, l.Cloudflared())
 			leftovers, _ := filepath.Glob(filepath.Join(l.ProgramDir, "*.new"))
 			event := lastSetupEvent(t)
-			still := state(t, winsec.SupervisorService)
+			// the deny entry refuses this test's full-access open too, so
+			// the supervisor is read once it is lifted
 			allow()
+			still := state(t, winsec.SupervisorService)
 			if still.ProcessId != pid {
 				t.Errorf("the supervisor setup may not stop was restarted or stopped (process %d, then %d)", pid, still.ProcessId)
 			}
