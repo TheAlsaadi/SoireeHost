@@ -516,7 +516,8 @@ func restoreConfig(l Layout) error {
 }
 
 // stopServices stops the three services, supervisor first, and waits for
-// their processes to exit.
+// their processes to exit. A service that is not installed counts as
+// stopped; one that exists but cannot be opened does not (SF-2).
 func stopServices() bool {
 	m, err := mgr.Connect()
 	if err != nil {
@@ -534,10 +535,16 @@ func stopServices() bool {
 	}
 	ok := true
 	for _, spec := range services {
-		if s, err := m.OpenService(spec.name); err == nil {
-			ok = stopAndWait(s) && ok
-			_ = s.Close()
+		s, err := m.OpenService(spec.name)
+		if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+			continue
 		}
+		if err != nil {
+			ok = false
+			continue
+		}
+		ok = stopAndWait(s) && ok
+		_ = s.Close()
 	}
 	for _, pid := range pids {
 		ok = processExited(pid, 10*time.Second) && ok

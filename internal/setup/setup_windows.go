@@ -71,7 +71,8 @@ func Install(l Layout) error {
 		return err
 	}
 	defer unlock()
-	if _, err := decideInstall(installedVersion(), version.Current()); err != nil {
+	kind, err := decideInstall(installedVersion(), version.Current())
+	if err != nil {
 		return err
 	}
 	// an interrupted update is finished or undone before anything else
@@ -95,13 +96,22 @@ func Install(l Layout) error {
 		return err
 	}
 	// a running install holds the binary open; stop it before replacing it
-	if err := requireStopped(); err != nil {
+	restore, err := requireStopped()
+	if err != nil {
 		return err
 	}
 	if err := copyBinary(img, self, l.Exe()); err != nil {
+		// copyBinary leaves the installed program as it was
+		restore()
 		return fmt.Errorf("copying the program: %w", err)
 	}
 	if err := installSteps(l, sid); err != nil {
+		if kind != installRepair {
+			// The new program is in place but its steps are not all done:
+			// started now, it would run on a mixed install (SF-1).
+			return fmt.Errorf("%w; SoiréeHost was left stopped, because the new version is only partly installed: run setup again", err)
+		}
+		restore()
 		return err
 	}
 	// start at sign-in, for the installing user (owner decision of 15 Nov
@@ -149,10 +159,14 @@ func Repair(l Layout) error {
 		}
 	}
 	// cloudflared.exe is open while the tunnel runs
-	if err := requireStopped(); err != nil {
+	restore, err := requireStopped()
+	if err != nil {
 		return err
 	}
 	if err := installSteps(l, sid); err != nil {
+		// repair writes this program's own files again, so what is in place
+		// is one version whichever step failed (SF-1)
+		restore()
 		return err
 	}
 	return startSupervisor()
@@ -430,13 +444,24 @@ func Report(cmd Command, err error) {
 
 // requireStopped stops the installed services before their files or folders
 // are changed. One that does not stop ends the action, as in apply-update
-// (sharp-edges finding SE7-8); those that did stop are started again.
-func requireStopped() error {
-	if stopServices() {
-		return nil
+// (sharp-edges finding SE7-8), and the services are put back as they were.
+// On success it returns restore, which the caller runs if a later step
+// fails, so a failed install or repair does not leave SoiréeHost stopped
+// (SF-1). Either way the supervisor is started again only if a service was
+// running before; it starts the workers itself. On a first install nothing
+// was running and nothing is started.
+func requireStopped() (restore func(), err error) {
+	wasRunning := servicesRunning()
+	restore = func() {
+		if wasRunning {
+			_ = startSupervisor()
+		}
 	}
-	_ = startSupervisor()
-	return fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
+	if stopServices() {
+		return restore, nil
+	}
+	restore()
+	return nil, fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
 }
 
 func writeControlUsers(root, user string) error {
@@ -589,6 +614,11 @@ func Uninstall(l Layout, purge bool) error {
 	for _, spec := range services {
 		s, err := m.OpenService(spec.name)
 		if err != nil {
+			// one that exists but cannot be opened may still run (SF-2)
+			if !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+				allStopped = false
+				errs = append(errs, fmt.Errorf("opening %s: %w", spec.name, err))
+			}
 			continue
 		}
 		if !stopAndWait(s) {
