@@ -8,10 +8,10 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 
 | ID | Problem | Value | Effort |
 | --- | --- | --- | --- |
-| EN-1 | The Security page says the change history "cannot be rewritten" | High | S |
+| EN-1 | The Security page says the change history "cannot be rewritten" (done 3 Dec 2026) | High | S |
 | EN-2 | Setup adds no Start menu entry | High | S |
 | EN-3 | "View history" does not show the change history | High | M |
-| EN-4 | First run offers "My own domain" without a way to finish it | High | M |
+| EN-4 | First run offers "My own domain" without a way to finish it (done 3 Dec 2026, awaits the owner's screen approval) | High | M |
 | EN-5 | Most screens have no component tests | High | M |
 | EN-6 | A candidate with no full release reports "Could not reach GitHub" | Med | S |
 | EN-7 | Setup failure text sends users to an administrator prompt | Med | S |
@@ -44,6 +44,7 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** after the SE-13 fix (pull request 45), word the sentence to match what the check really proves. Update the user guide with it.
 - **Files:** `frontend/src/lib/i18n/en.ts`, `docs/USER_GUIDE.md`
 - **Value / effort:** High / S. **Earliest:** after 1.0.0 (sooner if the owner counts it as part of SE-13).
+- **Status:** done on 3 Dec 2026, after pull request 45. `security.audit.what` now says that a changed, removed or cut-off entry is detected and reported and that someone with full control of the PC can still hide changes. The user guide's change-history text and known-issues section, and the static design page, say the same.
 
 ### EN-2: No Start menu entry
 
@@ -65,6 +66,7 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** link to the token settings from step 2, and ask for the hostname before "Go live".
 - **Files:** `frontend/src/screens/FirstRun.svelte`, `frontend/src/lib/i18n/en.ts`
 - **Value / effort:** High / M. **Earliest:** after 1.0.0.
+- **Status:** done on 3 Dec 2026, before the owner's approval of the changed screen (before and after screenshots in `docs/design/en-4-first-run/`). Step 2 explains the locked choice and links to Settings, with a way back to the same step; a hostname is asked for before "Go live" and saved with the site. Component tests: `frontend/src/screens/FirstRun.test.ts`.
 
 ### EN-5: Screens without tests
 
