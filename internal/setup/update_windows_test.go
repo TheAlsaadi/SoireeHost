@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -116,5 +117,61 @@ func TestRemovePreviousFailsOnLockedCopy(t *testing.T) {
 		if _, err := os.Stat(f); !os.IsNotExist(err) {
 			t.Fatalf("%s still there", filepath.Base(f))
 		}
+	}
+}
+
+// A program file held open for a moment, as an antivirus scan does, is
+// still put back by the rollback; one held open for good fails it after
+// programMoveWait, naming the file, so the journal stays for Repair (CR-7).
+func TestRestoreFilesWaitsForHeldFile(t *testing.T) {
+	old := programMoveWait
+	programMoveWait = 3 * time.Second
+	t.Cleanup(func() { programMoveWait = old })
+	hold := func(p string) func() {
+		t.Helper()
+		u, err := windows.UTF16PtrFromString(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := windows.CreateFile(u, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return func() { _ = windows.CloseHandle(h) }
+	}
+	l := Layout{ProgramDir: t.TempDir()}
+	writeFile(t, l.Exe()+prevSuffix, "running")
+	writeFile(t, l.Exe(), "new")
+	running, err := fileHash(l.Exe() + prevSuffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	release := hold(l.Exe())
+	go func() {
+		time.Sleep(time.Second)
+		release()
+	}()
+	if err := restoreFiles(l, running); err != nil {
+		t.Fatalf("a file held for a moment failed the restore: %v", err)
+	}
+	if readFile(t, l.Exe()) != "running" {
+		t.Fatalf("not restored: %q", readFile(t, l.Exe()))
+	}
+
+	writeFile(t, l.Exe()+prevSuffix, "running")
+	writeFile(t, l.Exe(), "new")
+	release = hold(l.Exe())
+	defer release()
+	start := time.Now()
+	err = restoreFiles(l, running)
+	if err == nil || !retryRestore(err) || !strings.Contains(err.Error(), "soireehost.exe") {
+		t.Fatalf("a file held for good: %v", err)
+	}
+	if time.Since(start) < programMoveWait {
+		t.Fatalf("gave up after %v, before programMoveWait", time.Since(start))
+	}
+	if readFile(t, l.Exe()) != "new" || readFile(t, l.Exe()+prevSuffix) != "running" {
+		t.Fatal("files changed although the restore failed")
 	}
 }
