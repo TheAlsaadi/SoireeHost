@@ -262,7 +262,7 @@ export const en = {
   "security.isolation.name": "Web server kept apart",
   "security.isolation.what": "The web server and the tunnel run under their own Windows accounts, cannot start other programs and cannot read your secrets.",
   "security.audit.name": "Change history",
-  "security.audit.what": "Every change to settings is recorded in a log that cannot be rewritten.",
+  "security.audit.what": "Every change to settings is recorded in a log. SoiréeHost checks that no entry was changed, removed or cut off, and reports it if one was. It cannot stop someone with full control of this PC from hiding changes.",
   "security.audit.ok": "Checked: {n} entries, none missing or altered.",
   "security.audit.bad": "The history does not check out: an entry is missing or was altered. SoiréeHost keeps working; treat changes after that point with care.",
   "security.audit.view": "View history",
