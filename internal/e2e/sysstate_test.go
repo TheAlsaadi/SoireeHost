@@ -386,49 +386,69 @@ func holdOpen(t *testing.T, path string) (closeFn func()) {
 	return closeFn
 }
 
-var (
-	ntdll                = windows.NewLazySystemDLL("ntdll.dll")
-	procNtSuspendProcess = ntdll.NewProc("NtSuspendProcess")
-	procNtResumeProcess  = ntdll.NewProc("NtResumeProcess")
-)
-
-// suspendService freezes a running service's process, so it cannot answer
-// the service manager: a stop request then times out and the service keeps
-// running, as a hung service would. The returned function resumes it; it
-// also runs at cleanup.
-func suspendService(t *testing.T, name string) (resume func()) {
+// denyStop makes a service one that setup cannot stop: a deny entry for
+// Administrators placed first in its descriptor refuses the stop right, and
+// with it setup's request for full access. Windows ends a service that
+// hangs on a stop request (seen on the CI runner, 3 Dec 2026), so a
+// refused right is the dependable way to get a service that stays up. The
+// returned function puts the descriptor back; it also runs at cleanup.
+func denyStop(t *testing.T, name string) (restore func()) {
 	t.Helper()
-	st := state(t, name)
-	if st.State != svc.Running || st.ProcessId == 0 {
-		t.Fatalf("%s is not running (state %d)", name, st.State)
-	}
-	h, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, st.ProcessId)
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
-		t.Fatalf("opening %s's process: %v", name, err)
+		t.Fatal(err)
 	}
-	if r, _, _ := procNtSuspendProcess.Call(uintptr(h)); r != 0 {
-		_ = windows.CloseHandle(h)
-		t.Fatalf("suspending %s: status %#x", name, r)
+	n, err := windows.UTF16PtrFromString(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.OpenService(m, n, windows.READ_CONTROL|windows.WRITE_DAC)
+	if err != nil {
+		_ = windows.CloseServiceHandle(m)
+		t.Fatalf("opening %s: %v", name, err)
+	}
+	orig, err := windows.GetSecurityInfo(h, windows.SE_SERVICE, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(sddl string) error {
+		sd, err := windows.SecurityDescriptorFromString(sddl)
+		if err != nil {
+			return err
+		}
+		dacl, _, err := sd.DACL()
+		if err != nil {
+			return err
+		}
+		return windows.SetSecurityInfo(h, windows.SE_SERVICE, windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+	}
+	text := orig.String()
+	i := strings.Index(text, "(")
+	if i < 0 {
+		t.Fatalf("%s has no access entries: %s", name, text)
+	}
+	if err := set(text[:i] + "(D;;WP;;;" + winsec.SIDAdministrators + ")" + text[i:]); err != nil {
+		t.Fatalf("denying the stop of %s: %v", name, err)
 	}
 	done := false
-	resume = func() {
+	restore = func() {
 		if done {
 			return
 		}
 		done = true
-		if r, _, _ := procNtResumeProcess.Call(uintptr(h)); r != 0 {
-			t.Errorf("resuming %s: status %#x", name, r)
+		if err := set(text); err != nil {
+			t.Errorf("restoring the descriptor of %s: %v", name, err)
 		}
-		_ = windows.CloseHandle(h)
+		_ = windows.CloseServiceHandle(h)
+		_ = windows.CloseServiceHandle(m)
 	}
-	t.Cleanup(resume)
-	return resume
+	t.Cleanup(restore)
+	return restore
 }
 
-// startAgain brings the supervisor back after a test disturbed it: a stop
-// request that timed out while it was suspended may still reach it once it
-// resumes, so it is started again if it stops, until it has stayed running
-// for a while. The supervisor then starts both workers.
+// startAgain brings the services back after a test disturbed them: the
+// supervisor is started again if it stopped, until it has stayed running
+// for a while, and it starts the workers again itself.
 func startAgain(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Minute)

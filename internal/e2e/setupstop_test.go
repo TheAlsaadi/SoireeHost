@@ -31,9 +31,10 @@ func requireSetupE2E(t *testing.T) {
 
 // TestSetupStopCheck covers the stop check of install and repair
 // (requireStopped, sharp-edges finding SE7-8): setup stops the running
-// services before it replaces any program file, and when a service will not
-// stop it changes nothing, reports code 1 with the reason in the event log,
-// and leaves SoiréeHost running.
+// services before it replaces any program file, and when a service cannot
+// be stopped it changes nothing, reports code 1 with the reason in the
+// event log, and leaves SoiréeHost running (SF-2: a service setup cannot
+// open counts as not stopped).
 func TestSetupStopCheck(t *testing.T) {
 	requireSetupE2E(t)
 	l := layout(t)
@@ -62,8 +63,8 @@ func TestSetupStopCheck(t *testing.T) {
 	waitAllRunning(t)
 	compareState(t, "install over a running install", before, snapshotState(t))
 
-	// A supervisor that does not answer the stop request: install and
-	// repair must refuse before changing any file.
+	// A supervisor that setup may not stop: install and repair must
+	// refuse before changing any file.
 	for _, tc := range []struct {
 		name, exe, cmd string
 	}{
@@ -73,18 +74,23 @@ func TestSetupStopCheck(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			before := snapshotState(t)
 			exe, cf := fileID(t, l.Exe()), fileID(t, l.Cloudflared())
-			resume := suspendService(t, winsec.SupervisorService)
+			pid := state(t, winsec.SupervisorService).ProcessId
+			allow := denyStop(t, winsec.SupervisorService)
 			code := runExe(t, tc.exe, tc.cmd)
 			// read the files before the supervisor runs again
 			exeAfter, cfAfter := fileID(t, l.Exe()), fileID(t, l.Cloudflared())
 			leftovers, _ := filepath.Glob(filepath.Join(l.ProgramDir, "*.new"))
 			event := lastSetupEvent(t)
-			resume()
+			still := state(t, winsec.SupervisorService)
+			allow()
+			if still.ProcessId != pid {
+				t.Errorf("the supervisor setup may not stop was restarted or stopped (process %d, then %d)", pid, still.ProcessId)
+			}
 			if code != setup.CodeFailed {
-				t.Errorf("%s with a service that does not stop exited %d, want %d", tc.cmd, code, setup.CodeFailed)
+				t.Errorf("%s with a service that cannot be stopped exited %d, want %d", tc.cmd, code, setup.CodeFailed)
 			}
 			if exeAfter != exe || cfAfter != cf {
-				t.Errorf("%s replaced a program file although a service did not stop", tc.cmd)
+				t.Errorf("%s replaced a program file although a service was not stopped", tc.cmd)
 			}
 			if len(leftovers) != 0 {
 				t.Errorf("%s left %v", tc.cmd, leftovers)
