@@ -614,6 +614,11 @@ func Uninstall(l Layout, purge bool) error {
 	for _, spec := range services {
 		s, err := m.OpenService(spec.name)
 		if err != nil {
+			// one that exists but cannot be opened may still run (SF-2)
+			if !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+				allStopped = false
+				errs = append(errs, fmt.Errorf("opening %s: %w", spec.name, err))
+			}
 			continue
 		}
 		if !stopAndWait(s) {
