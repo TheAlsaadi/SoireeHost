@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/sys/windows/svc"
-
 	"github.com/TheAlsaadi/SoireeHost/internal/setup"
 	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
 )
@@ -110,9 +108,10 @@ const plantedName = "planted-by-e2e-test.txt"
 // TestSetupFailurePartway forces install and repair to fail partway through
 // their steps and checks what ADR-0010 promises: install and repair have no
 // rollback of their own (only an update does), so a failure is reported
-// with code 1 and its reason, nothing past the failing step changes, and
-// running repair again once the cause is gone brings the install back to
-// exactly its earlier state.
+// with code 1 and its reason, nothing past the failing step changes, the
+// services run again as they did before (SF-1), and running repair again
+// once the cause is gone brings the install back to exactly its earlier
+// state.
 func TestSetupFailurePartway(t *testing.T) {
 	requireSetupE2E(t)
 	l := layout(t)
@@ -129,12 +128,11 @@ func TestSetupFailurePartway(t *testing.T) {
 			code := runExe(t, tc.exe, tc.cmd)
 			event := lastSetupEvent(t)
 			after := snapshotState(t)
-			running := []string{}
-			for _, n := range allServices {
-				if st := state(t, n); st.State != svc.Stopped {
-					running = append(running, n)
-				}
-			}
+			// SF-1: the services were running before, so setup started
+			// them again after the failed step (the supervisor starts the
+			// workers), and the planted file does not stop the supervisor
+			// (its S-22 check reads the folders' own descriptors)
+			waitAllRunning(t)
 			if err := os.Remove(planted); err != nil {
 				t.Fatalf("removing the planted file: %v", err)
 			}
@@ -146,12 +144,6 @@ func TestSetupFailurePartway(t *testing.T) {
 			}
 			// the failing step changed nothing, and nothing after it ran
 			compareState(t, tc.cmd+" failed partway", before, after)
-			// Known gap, reported to the owner (3 Dec 2026): setup stopped
-			// the services before the failing step and does not start
-			// them again, so SoiréeHost stays offline until repair
-			// succeeds or the PC restarts. Logged, not asserted, until the
-			// owner decides on the fix.
-			t.Logf("services still running after the failed %s: %v (all three were stopped by its stop check)", tc.cmd, running)
 
 			if code := runExe(t, l.Exe(), "repair"); code != setup.CodeOK {
 				t.Fatalf("repair after removing the planted file exited %d", code)
