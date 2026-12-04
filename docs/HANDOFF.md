@@ -1,16 +1,17 @@
 # Hand-over
 
-Final hand-over from the old account, 29 Nov 2026. The Claude subscription that built SoiréeHost so far ends around 1 Dec 2026, and another Claude account continues. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
+Hand-over written 29 Nov 2026, updated 4 Dec 2026. The owner's Claude account was renewed, so there is no switch to another account; this file stays the status doc for fresh sessions until 1.0.0. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
 
 **The split (owner, 28 Nov 2026):** the old account does everything that does not need the soak result. The new account does the rest, in the order below: soak result, records, `v1.0.0-rc.1`, the held pull requests, sign-off, `v1.0.0`.
 
 **Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (71% used on 28 Nov at about 21:30 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
 
-## 1. Current state (1 Dec 2026)
+## 1. Current state (4 Dec 2026)
 
 - Phases 0 to 6 are done. Phase 7: stages 1 to 4 done, and **`v1.0.0-rc.1` is published** as a pre-release: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.0-rc.1 (tag on `976d47000be23921d3ba6ed37d6200b8284d6730`, release run 46600542295).
 - **Pull request 45 is merged** (merge commit `6cb260c`, 1 Dec 2026), with the fixes of 40, 39, 41 and 44. Its checks were green.
-- **Next: the owner's sign-off on Phase 7, and EN-1 and EN-4 (`docs/BACKLOG.md`) before `v1.0.0`.** The other open steps are in section 4.
+- **Done 3 to 4 Dec 2026:** pull requests 68 to 73 merged (records, coverage, EN-1 and EN-4 with the owner's screen approval, installed setup tests with fixes SF-1 to SF-3, the fuzz job cap); the long fuzz run passed. See `docs/HISTORY.md`.
+- **Next:** the tunnel-token check with a real hostname, the owner's sign-off on Phase 7, then `v1.0.0`. Steps are in section 4.
 - **Held until `v1.0.0` is released** (section 5): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor, now based on `main`) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
 - Seen in the rc.1 VM check, not failures: the Apps entry shows no icon; the permission prompt says "Unknown publisher" (unsigned); SmartScreen was not exercised. Evidence on the owner's PC: `C:\Users\moham\SoireeHost-review-artifacts\rc1-vm`.
 
@@ -202,18 +203,22 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
 ## 4. After the tag
 
 1. **Done (1 Dec 2026):** pull request 45 merged with a merge commit, `6cb260c`.
-2. **Started (3 Dec 2026, 07:13 UTC):** the long fuzz workflow (`fuzz-long.yml`) from `main` `14ae501`, run 47056179019, because the merged fixes change code that fuzz targets read. Record its result in `docs/HISTORY.md` when it finishes (every target needs both halves green, as in run 46010926821).
-3. **Both answered (owner, 3 Dec 2026), recorded in `docs/HISTORY.md`:**
+2. **Done (4 Dec 2026):** the long fuzz run 47126362606 on `main` `d21d8f7` passed (26 targets × 8 hours, 53 jobs, no crasher). The first run, 47056179019, was cancelled on 3 Dec because it held all 20 job slots. Recorded in `docs/HISTORY.md`.
+3. **Both answered, done (owner, 3 Dec 2026), recorded in `docs/HISTORY.md`:**
    - the *Audit anchor* section of ADR-0006 is Accepted with option 1 (the DPAPI secrets store, as implemented); options 2 and 3 are not chosen;
    - the Low findings SE7-4, SE7-5, S12V-1 and S12V-4 are accepted for 1.0 without a fix.
-4. Settle the remaining Phase 7 items:
-   - `docs/SECURITY_CHECKLIST.md`: S-03, S-04, S-06, S-21 and S-73 are now Pass (3 Dec 2026; CI on `main` `14ae501`, and for S-73 the rc.1 tag run 46600542295 and its provenance attestation). Only **S-64** reads "Partial": it needs the update from rc.1 to 1.0.0 checked in the VM. For the owner to accept on S-03 and S-06: tunnel-token mode with a real hostname is not verified (no domain).
-   - Coverage below the 85% target (GOE-5): `internal/ipc` 80.1% (floor 80), `internal/secrets` 83.3% (floor 83) in `build/check-coverage.ps1`.
-   - The user guide no longer says the change history "cannot be rewritten" and now points to the releases page. After pull request 45 merges SE-13, update the guide's change-history text and its known-issues section, and check the same claim in the app (`security.audit.what`, EN-1 in `docs/BACKLOG.md`).
-   - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
-5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
-6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-7. After 1.0: section 5.
+4. Phase 7 items settled (3 to 4 Dec 2026), details in `docs/HISTORY.md`:
+   - `docs/SECURITY_CHECKLIST.md`: S-03, S-04, S-06, S-21 and S-73 are Pass. Only **S-64** reads "Partial": it needs the update from rc.1 to 1.0.0 checked in the VM. S-03 and S-06 carry an owner-accept note, because tunnel-token mode with a real hostname is not verified; step 5 removes it.
+   - Coverage (GOE-5): `internal/ipc` 85.5% and `internal/secrets` 93.9%, floors 85 and 93 (pull request 69).
+   - EN-1 (change-history wording) and EN-4 (first run, "My own domain"): done, screen approved by the owner (pull request 70).
+   - The stop check of install and repair and the whole setup rollback now have installed-system tests (pull requests 71 and 73).
+   - Owner answers (ADR-0006 anchor accepted, Low findings accepted): done.
+
+**Remaining steps, in order:**
+5. **The tunnel-token check with a real hostname.** The owner has registered a domain and put it on Cloudflare (do not write the name in the repository). The owner runs it: the site is reachable over HTTPS; an unlisted hostname gets 404; disabling the site and removing the token take it offline. Passing lets S-03 and S-06 pass without the owner-accept note. Record it in `docs/HISTORY.md`.
+6. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
+7. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
+8. After 1.0: section 5.
 
 ## 5. After 1.0.0
 

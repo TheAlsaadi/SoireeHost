@@ -11,7 +11,7 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-1 | The Security page says the change history "cannot be rewritten" (done 3 Dec 2026) | High | S |
 | EN-2 | Setup adds no Start menu entry | High | S |
 | EN-3 | "View history" does not show the change history | High | M |
-| EN-4 | First run offers "My own domain" without a way to finish it (done 3 Dec 2026, awaits the owner's screen approval) | High | M |
+| EN-4 | First run offers "My own domain" without a way to finish it (done 3 Dec 2026, screen approved by the owner) | High | M |
 | EN-5 | Most screens have no component tests | High | M |
 | EN-6 | A candidate with no full release reports "Could not reach GitHub" | Med | S |
 | EN-7 | Setup failure text sends users to an administrator prompt | Med | S |
@@ -33,6 +33,8 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-23 | Setup rollback and the stop check have no unit tests | Med | L |
 | EN-24 | First run and the site form repeat the same logic | Low | M |
 | EN-25 | A few very long files and functions | Low | M |
+| EN-26 | CI tests depend on the trycloudflare quick-tunnel service (proposed) | Med | M |
+| EN-27 | CI runs the slowest installed tests every time (proposed) | Low | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -214,3 +216,17 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** split by task when next changing them, with tests first. No rewrite for its own sake.
 - **Files:** those named above
 - **Value / effort:** Low / M. **Earliest:** after 1.0.0.
+
+### EN-26: CI tests through a real named tunnel (proposed)
+
+- **Problem:** the quick-share tests need Cloudflare's free quick-tunnel service (trycloudflare). On 3 Dec 2026 it answered with timeouts, 429 and 503 for about three hours and those tests failed on every branch, `main` included, though the code was fine.
+- **Change:** run those tests through a real named tunnel on a domain the owner registered, using a tunnel token kept as a GitHub secret, so CI does not depend on trycloudflare. Secret handling: the token never appears in logs (masked, never echoed, never passed on a command line that is logged) and is not available to fork pull requests (they run without it and skip those tests). It is a new CI secret and a standing tunnel, so it needs the owner's decision first.
+- **Files:** `.github/workflows/ci.yml`, `internal/e2e/`
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-27: Slowest installed tests only where needed (proposed)
+
+- **Problem:** the installed-system tests added on 3 Dec 2026 (the setup stop check, failure partway and update rollback) make the isolation job longer; the update step's timeout went from 30 to 45 minutes.
+- **Change:** run the slowest of them only when setup, update or service code changed, and always on `main` and before a release, so pull request CI stays fast.
+- **Files:** `.github/workflows/ci.yml`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
