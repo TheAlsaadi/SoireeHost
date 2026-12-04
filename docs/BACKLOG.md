@@ -221,6 +221,7 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 
 - **Problem:** the quick-share tests need Cloudflare's free quick-tunnel service (trycloudflare). On 3 Dec 2026 it answered with timeouts, 429 and 503 for about three hours and those tests failed on every branch, `main` included, though the code was fine.
 - **Change:** run those tests through a real named tunnel on a domain the owner registered, using a tunnel token kept as a GitHub secret, so CI does not depend on trycloudflare. Secret handling: the token never appears in logs (masked, never echoed, never passed on a command line that is logged) and is not available to fork pull requests (they run without it and skip those tests). It is a new CI secret and a standing tunnel, so it needs the owner's decision first.
+- **Until then:** on 4 Dec 2026 the owner decided on fewer quick tunnels per CI run (5 down to 3) and an honest skip, with a GitHub warning, when Cloudflare answers 429 or 503 (`docs/HISTORY.md`, Phase 7). That keeps `main` green during an outage but proves nothing on the runs that skip; this item is the lasting fix, and the domain the owner put on Cloudflare (4 Dec 2026) makes it possible.
 - **Files:** `.github/workflows/ci.yml`, `internal/e2e/`
 - **Value / effort:** Med / M. **Earliest:** after 1.0.0. Proposed, not decided.
 
