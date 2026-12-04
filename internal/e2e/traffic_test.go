@@ -63,7 +63,7 @@ func TestOutboundTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, site := range cur.Config.Sites {
-		if site.QuickShare != nil {
+		if site.QuickShare != nil && !isSharedShare(site.ID) {
 			if err := call(t, c, ipc.MethodQuickShareStop, ipc.QuickShareParams{SiteID: site.ID}, nil); err != nil {
 				t.Fatalf("stopping the leftover quick share of %s: %v", site.ID, err)
 			}
@@ -84,22 +84,13 @@ func TestOutboundTraffic(t *testing.T) {
 	t.Cleanup(stop)
 
 	if withTunnel {
-		// a site online through quick share, fetched over the internet
-		if err := call(t, c, ipc.MethodTunnelOffline, ipc.OfflineParams{Offline: false}, nil); err != nil {
-			t.Fatal(err)
-		}
-		const page = "SOIREEHOST-S42-TRAFFIC"
-		id := publishTestSite(t, c, page)
-		if err := call(t, c, ipc.MethodQuickShareStart, ipc.QuickShareParams{SiteID: id}, nil); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = call(t, c, ipc.MethodQuickShareStop, ipc.QuickShareParams{SiteID: id}, nil) })
-		// five minutes: cloudflared retries while a 429 from trycloudflare.com clears
-		ts := waitTunnel(t, c, 5*time.Minute, "a quick share link", func(ts ipc.TunnelStatus) bool {
-			v, ok := quickView(ts, id)
-			return ok && v.URL != "" && v.State == ipc.TunnelConnected
-		})
-		v, _ := quickView(ts, id)
+		// a site online through quick share, fetched over the internet. This
+		// makes the CI run's shared link (quickshare_test.go) while the trace
+		// runs, so the trace sees everything cloudflared sends to make it; the
+		// link stays up for the tests after this one. If Cloudflare refuses
+		// to make one, the test skips (the update half runs in its own step).
+		const page = sharedPage
+		_, v := sharedQuickShare(t, c)
 		deadline := time.Now().Add(3 * time.Minute)
 		for {
 			if code, body, err := fetch(t, v.URL); err == nil && code == 200 && body == page {
