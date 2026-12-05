@@ -271,7 +271,14 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
 - A domain: the owner has registered one and put it on Cloudflare (reported 4 Dec 2026), so the tunnel-token check with a real hostname can now be done (`docs/HANDOFF.md` section 4).
 - `docs/SECURITY_CHECKLIST.md`, rows left Partial settled (3 Dec 2026; CI evidence: `main` `14ae501`, push run 46616256209 of 1 Dec 2026 and scheduled run 47018000646 of 3 Dec 2026, every job green; run 46616256209's Isolation log shows `TestQuickShareOverInternet`, `TestWorkersAreConfined` and `TestFirewallOnInstalledSystem` passing):
   - S-04, S-21: now Pass, every part had evidence.
-  - S-03, S-06: now Pass. For the owner to accept: tunnel-token mode with a real hostname is not verified (no domain, decision of 14 Nov 2026; tested against a stand-in for cloudflared; the release notes say so). Neither row's listed tests need a hostname.
+  - S-03, S-06: now Pass. For the owner to accept: tunnel-token mode with a real hostname is not verified (no domain, decision of 14 Nov 2026; tested against a stand-in for cloudflared; the release notes say so). Neither row's listed tests need a hostname. Settled on 5 Dec 2026: the owner ran the check (see below) and the note is gone.
   - S-73: now Pass. The rc.1 tag run 46600542295 wrote the SBOMs and `SHA256SUMS` (all in the published pre-release) and attested `soireehost.exe` (SHA-256 `1f86735d8415f39a607c73c073244f83b3708cf365ac2b8e4edb75961f95b7de`): GitHub's attestations API returns a SLSA provenance v1 statement built by `release.yml@refs/tags/v1.0.0-rc.1` in that run, and `gh attestation verify` passed on 1 Dec 2026.
   - S-64: stays Partial until the update from rc.1 to 1.0.0 is checked in the VM (`docs/RELEASE_CHECKLIST.md`).
   - The Phase 7 checkbox "Every S-requirement links to a passing test or a recorded manual check" stays open for S-64 alone; the owner's sign-off is also still open, so no `docs/PLAN.md` box changed.
+- 5 Dec 2026: the tunnel-token check with a real hostname passed. The owner ran it on a device with `v1.0.0-rc.1` installed, with a hostname on a domain the owner registered (the name is not written in the repository), and reported all five checks passed:
+  - A: the site's hostname loaded over HTTPS from a phone on mobile data;
+  - B: a second hostname, routed to the same tunnel service but not listed on any site, got SoiréeHost's 404;
+  - C: the site showed as online with its permanent address;
+  - D: after **Stop serving**, the address stopped serving the site;
+  - E: `Get-NetTCPConnection -State Listen`, filtered to the soireehost and cloudflared processes, listed only `127.0.0.1` addresses.
+  - `docs/SECURITY_CHECKLIST.md`: S-03 and S-06 record it as a manual check and lose their owner-accept notes. The README, user guide, test plan, plan checkbox, release checklist and hand-over no longer call the mode unverified; the rc.1 release notes stay as they were. Remaining for Phase 7: the owner's sign-off, then `v1.0.0` with the S-64 VM check.
