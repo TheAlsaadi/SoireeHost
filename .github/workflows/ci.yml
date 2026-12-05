@@ -154,7 +154,9 @@ jobs:
     name: Build soireehost.exe
     runs-on: windows-2025
     timeout-minutes: 30
-    needs: [go, frontend]
+    # No `needs`: this job uses nothing the check jobs produce, so it runs
+    # alongside them. Waiting for the Go checks first added about 12 minutes
+    # to every run; a failed check still fails the run and blocks the merge.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -225,7 +227,8 @@ jobs:
     name: Isolation (installs services on the runner)
     runs-on: windows-2025
     timeout-minutes: 90
-    needs: [go]
+    # No `needs`, for the same reason as the build job: it builds its own
+    # binaries, so it starts at once instead of after the Go checks.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
