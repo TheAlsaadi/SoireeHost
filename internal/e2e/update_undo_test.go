@@ -3,7 +3,9 @@
 package e2e
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -138,6 +140,32 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 		}
 		clearStaged(t)
 		back("rollback finished by the next repair")
+	})
+
+	t.Run("recovery restart refused during the update and its rollback", func(t *testing.T) {
+		// PR3-4: a recovery action that fires after the stop was checked,
+		// while the settings are copied or put back, must not start the
+		// supervisor
+		stageUpdate(t, sign(t, "1.2.0", v120fail, priv), v120fail, "1.2.0")
+		cmd := exec.CommandContext(t.Context(), l.Exe(), "setup", "apply-update") // #nosec G204 -- the installed program with fixed test arguments
+		cmd.Env = append(os.Environ(), "SOIREEHOST_TEST_RESTART_AT=snapshot,rolling_back")
+		out, err := cmd.CombinedOutput()
+		code := setup.CodeOK
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+			code = setup.Code(ee.ExitCode())
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if code != setup.CodeRolledBack {
+			t.Fatalf("apply-update exited %d, want %d: %s", code, setup.CodeRolledBack, out)
+		}
+		for _, step := range []string{"snapshot", "rolling_back"} {
+			if !strings.Contains(string(out), "test restart at "+step+": refused") {
+				t.Errorf("the supervisor was not refused at %s: %s", step, out)
+			}
+		}
+		clearStaged(t)
+		back("recovery restarts refused during the update")
 	})
 
 	t.Run("rollback after the new version's setup, finished by the new program", func(t *testing.T) {

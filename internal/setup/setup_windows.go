@@ -562,8 +562,17 @@ func setRequiredPrivileges(h windows.Handle, privs ...string) error {
 }
 
 // startSupervisor starts the supervisor service, which starts the workers.
+// It first sets the service to start automatically again, undoing
+// holdSupervisor: every start setup means to make goes through here.
 func startSupervisor() error {
-	name := winsec.SupervisorService
+	if err := setSupervisorStart(windows.SERVICE_AUTO_START); err != nil {
+		return err
+	}
+	return startService(winsec.SupervisorService)
+}
+
+// startService starts one service as it is configured.
+func startService(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -576,6 +585,36 @@ func startSupervisor() error {
 	defer s.Close() //nolint:errcheck // nothing to do on failure
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("starting %s: %w", name, err)
+	}
+	return nil
+}
+
+// holdSupervisor sets the supervisor service to disabled while an update
+// changes its files or settings (post-Stage 3 review finding PR3-4). The
+// service manager's recovery action, scheduled 5, 30 or 60 seconds after a
+// failure, cannot be cancelled once queued, but it cannot start a disabled
+// service. A service that is running keeps running; the caller stops it.
+// startSupervisor and every install or repair (registerServices) set the
+// start type back, so a setup run interrupted here heals at the next one.
+func holdSupervisor() error {
+	return setSupervisorStart(windows.SERVICE_DISABLED)
+}
+
+// setSupervisorStart changes only the supervisor's start type.
+func setSupervisorStart(start uint32) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect() //nolint:errcheck // nothing to do on failure
+	s, err := m.OpenService(winsec.SupervisorService)
+	if err != nil {
+		return err
+	}
+	defer s.Close() //nolint:errcheck // nothing to do on failure
+	if err := windows.ChangeServiceConfig(s.Handle, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE,
+		nil, nil, nil, nil, nil, nil, nil); err != nil {
+		return fmt.Errorf("setting the start type of %s: %w", winsec.SupervisorService, err)
 	}
 	return nil
 }

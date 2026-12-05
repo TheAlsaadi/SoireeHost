@@ -106,17 +106,25 @@ func ApplyUpdate(l Layout) error {
 	if err := step(StepStopped); err != nil {
 		return abort(err)
 	}
+	// The service manager's recovery action cannot be cancelled once
+	// queued, so the supervisor is disabled until setup starts it again:
+	// a timer that fires during the update is refused (PR3-4). abort, the
+	// new version's repair and the rollback all set it back.
+	if err := holdSupervisor(); err != nil {
+		return abort(fmt.Errorf("holding the supervisor stopped: %w", err))
+	}
 	if !stopServices() {
 		return abort(errors.New("a SoiréeHost service did not stop; nothing was changed"))
 	}
 	testKillAt(StepStopped)
 	testRestartAt(StepStopped)
-	// The service manager may have started the supervisor again meanwhile
-	// (keepStopped says when), so the stop is checked again before the
-	// settings are copied and again after the swap.
+	// A start already under way when the supervisor was disabled may still
+	// finish (keepStopped says when), so the stop is checked again before
+	// the settings are copied and again after the swap.
 	if !keepStopped(servicesRunning, stopServices) {
 		return abort(errors.New("a SoiréeHost service started again and did not stop; nothing was changed"))
 	}
+	testRestartAt(StepSnapshot)
 	// The settings are copied only once the supervisor has stopped, so no
 	// change made meanwhile is lost and the copy is consistent.
 	if err := step(StepSnapshot); err != nil {
@@ -693,6 +701,9 @@ func finishUpdate(l Layout) {
 func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) error {
 	j.Step = StepRollingBack
 	_ = writeJournal(l, j)
+	// disabled until the end, as during the update (PR3-4); when this
+	// fails keepStopped below is still the check
+	_ = holdSupervisor()
 	stopServices()
 	var errs []error
 	restoreErr := restoreFiles(l, j.OldHash)
@@ -704,6 +715,7 @@ func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) erro
 	if !keepStopped(servicesRunning, stopServices) {
 		errs = append(errs, errors.New("a SoiréeHost service started again and did not stop"))
 	}
+	testRestartAt(StepRollingBack)
 	if retryRestore(restoreErr) {
 		// the old settings go back only with the old files, and the
 		// journal stays at rolling_back, so the next Repair tries again
