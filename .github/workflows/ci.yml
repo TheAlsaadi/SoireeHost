@@ -401,7 +401,7 @@ jobs:
             @{ v = '1.0.0'; extra = ',setuptesthooks'; name = '1.0.0.exe' },
             @{ v = '1.1.0'; extra = ',setuptesthooks'; name = '1.1.0.exe' },
             @{ v = '1.2.0'; extra = ',updatetestfail'; name = '1.2.0-fail.exe' },
-            @{ v = '1.2.0'; extra = ''; name = '1.2.0.exe' }
+            @{ v = '1.2.0'; extra = ',setuptesthooks'; name = '1.2.0.exe' }
           )
           foreach ($b in $builds) {
             go build -trimpath -tags "cloudflared,no_fs_access,updatetestkey$($b.extra)" -ldflags "-X github.com/TheAlsaadi/SoireeHost/internal/version.Version=$($b.v)" -o "$d\$($b.name)" ./cmd/soireehost

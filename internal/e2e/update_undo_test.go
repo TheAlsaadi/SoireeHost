@@ -207,7 +207,9 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 
 // servicesAtHandover asks a setuptesthooks build to print the services'
 // state when a rollback finished by another version gives way to the
-// restored program's own repair.
+// restored program's own repair. That repair is run by 1.2.0, so CI builds
+// 1.2.0.exe with the tag too; setup strips SOIREEHOST_TEST_ variables from
+// every child it starts, so no other hook reaches it.
 const servicesAtHandover = "SOIREEHOST_TEST_SERVICES_AT=handover"
 
 // checkHandover fails unless the restored program's repair was handed
