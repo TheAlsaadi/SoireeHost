@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandMark from "../components/BrandMark.svelte";
   import Icon from "../components/Icon.svelte";
   import { api, type gui } from "../lib/api";
   import { t } from "../lib/i18n";
@@ -61,6 +62,7 @@
 <main class="screen first-run setup-window">
   {#if info.mode === "uninstall"}
     <div class="screen-head">
+      <BrandMark size={48} />
       <h1 tabindex="-1" bind:this={heading}>{t("setup.uninstall.title")}</h1>
     </div>
     <div class="panel first-panel">
@@ -88,6 +90,7 @@
     </div>
   {:else if info.mode === "other_copy"}
     <div class="screen-head">
+      <BrandMark size={48} />
       <h1 tabindex="-1" bind:this={heading}>{t("setup.other.title")}</h1>
     </div>
     <div class="panel first-panel">
@@ -121,6 +124,7 @@
     </div>
   {:else}
     <div class="screen-head">
+      <BrandMark size={48} />
       <h1 tabindex="-1" bind:this={heading}>{t("setup.install.title")}</h1>
     </div>
     <div class="panel first-panel">

@@ -493,9 +493,9 @@ Owner decisions of 21 Nov 2026:
 
 Done when:
 
-- [x] Every S-requirement in `docs/SECURITY_CHECKLIST.md` links to a passing test or a recorded manual check. (5 Dec 2026: every row in scope for 1.0 is Pass or a recorded manual check, except S-64, which stays Partial until the `v1.0.0` VM check of the update from rc.1; the owner's sign-off is conditional on it. S-17 is out of scope for 1.0, and the rows marked "Planned, post-1.0" belong to the features after 1.0.)
+- [x] Every S-requirement in `docs/SECURITY_CHECKLIST.md` links to a passing test or a recorded manual check. (5 Dec 2026: every row in scope for 1.0 is Pass or a recorded manual check, except S-64, which stays Partial until the in-app update is checked with 1.0.1 (owner's decision, 5 Dec 2026: the installer upgrade from rc.1 passed; the sign-off stands). S-17 is out of scope for 1.0, and the rows marked "Planned, post-1.0" belong to the features after 1.0.)
 - [x] No high-severity finding is open. (5 Dec 2026: no Fail row in `docs/SECURITY_CHECKLIST.md`; the Dependabot, code-scanning and secret-scanning alert lists are empty; SE-03, the last High finding, was fixed on 27 Nov 2026.)
-- [x] The owner signs off. (5 Dec 2026, on condition that S-64 passes in the `v1.0.0` VM check: rc.1 installed, the update to 1.0.0 found, installed with one prompt, settings kept; `docs/HISTORY.md`.)
+- [x] The owner signs off. (5 Dec 2026, on condition that S-64 passes in the `v1.0.0` VM check; the owner then decided the same day that the installer upgrade from rc.1 meets it and that the in-app update is checked with 1.0.1; `docs/HISTORY.md`.)
 
 After 1.0, in this order (owner decisions, 17 and 21 Nov 2026). Each item gets its own decision record and the owner's decisions before any code, the same way the phases do, and ships as an ordinary signed update:
 

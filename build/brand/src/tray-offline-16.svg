@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="SoiréeHost, not online">
+  <!-- Tray icon when sites are not online, drawn for 16 px: an empty coupe
+       outline in grey, no hardware. -->
+  <rect x="0" y="0" width="16" height="16" rx="3.5" fill="#4a2743"/>
+  <rect x="0.5" y="0.5" width="15" height="15" rx="3" fill="#2a1225"/>
+  <path fill-rule="evenodd" d="M2 7 C2 10.4 4.6 12 8 12 C11.4 12 14 10.4 14 7 Z M3.6 8.4 C3.9 10 5.6 10.6 8 10.6 C10.4 10.6 12.1 10 12.4 8.4 Z" fill="#ababab"/>
+  <rect x="7" y="11.5" width="2" height="2" fill="#ababab"/>
+  <rect x="5" y="13" width="6" height="1.5" rx="0.75" fill="#ababab"/>
+</svg>

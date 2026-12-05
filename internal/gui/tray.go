@@ -1,13 +1,9 @@
 package gui
 
 import (
-	"bytes"
 	"context"
+	_ "embed" // the tray icons
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"math"
 	"sync"
 	"time"
 
@@ -37,7 +33,7 @@ type tray struct {
 }
 
 func newTray(app *application.App, win *application.WebviewWindow, ctrl *Control) *tray {
-	t := &tray{app: app, win: win, ctrl: ctrl, icons: map[bool][]byte{true: trayIcon(true), false: trayIcon(false)}}
+	t := &tray{app: app, win: win, ctrl: ctrl, icons: map[bool][]byte{true: trayOnline, false: trayOffline}}
 	menu := app.NewMenu()
 	t.status = menu.Add("SoiréeHost: checking…").SetEnabled(false)
 	menu.AddSeparator()
@@ -131,26 +127,14 @@ func (t *tray) flipOffline() {
 	t.refresh(ctx)
 }
 
-// trayIcon draws the tray icon: a plum disc when online, a hollow grey ring
-// when not, so the state reads by shape as well as colour (plan section 7).
-func trayIcon(online bool) []byte {
-	const n = 32
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	plum := color.NRGBA{R: 0x6b, G: 0x3a, B: 0x60, A: 0xff}
-	grey := color.NRGBA{R: 0x8a, G: 0x8a, B: 0x8a, A: 0xff}
-	c := float64(n-1) / 2
-	for y := range n {
-		for x := range n {
-			d := math.Hypot(float64(x)-c, float64(y)-c)
-			switch {
-			case online && d <= 13:
-				img.SetNRGBA(x, y, plum)
-			case !online && d <= 13 && d >= 10:
-				img.SetNRGBA(x, y, grey)
-			}
-		}
-	}
-	var buf bytes.Buffer
-	_ = png.Encode(&buf, img) // encoding an in-memory image cannot fail
-	return buf.Bytes()
-}
+// The tray icons are drawn by build/brand from build/brand/src (do not edit
+// them by hand). Online is the full mark; not online is an empty coupe in
+// grey with nothing rising from it, so the state reads by shape as well as
+// colour (plan section 7). Each .ico holds 16 to 48 px images, the small
+// ones redrawn for their size, and Wails picks the one the scaling needs.
+var (
+	//go:embed tray-online.ico
+	trayOnline []byte
+	//go:embed tray-offline.ico
+	trayOffline []byte
+)

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="SoiréeHost, not online">
+  <!-- Tray icon when sites are not online, from 32 px up: the same tile,
+       an empty coupe drawn as an outline in grey (dark-theme text-secondary,
+       #ababab) and no hardware rising, so the state reads by shape as well
+       as colour (plan section 7). -->
+  <rect x="0" y="0" width="120" height="120" rx="28" fill="#4a2743"/>
+  <rect x="1.5" y="1.5" width="117" height="117" rx="26.5" fill="#2a1225"/>
+  <path fill-rule="evenodd" d="M30 56 C30 76 45 86 60 86 C75 86 90 76 90 56 Z M39 63 C40 73 49 78 60 78 C71 78 80 73 81 63 Z" fill="#ababab"/>
+  <path d="M56 84 Q58.5 88 58.5 92 V101 H61.5 V92 Q61.5 88 64 84 Z" fill="#ababab"/>
+  <path d="M46 104 Q60 97 74 104 Q74 106.5 60 106.5 Q46 106.5 46 104 Z" fill="#ababab"/>
+</svg>
