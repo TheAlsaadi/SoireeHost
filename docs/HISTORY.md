@@ -315,4 +315,9 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - PR3-4: the supervisor is disabled while an update or rollback changes its files or settings, so a queued recovery restart is refused (a new isolation subtest); what remains is a power cut while it is held, healed by the next setup run;
   - PR3-5: the release tag gate refuses a commit whose every successful CI run skipped the quick-share, S-42 tunnel or first-site check (`build/releasegate`).
 - New logo, approved by the owner on 5 Dec 2026 (pull request 80): plum colours, the "SoiréeHost" wordmark and the tagline "Local Hosting Control Center".
-- Release notes draft: `docs/release-notes/v1.0.1.md`.
+- Release preparation (5 Dec 2026, pull request 81, after `v1.0.0` was published and pull request 82 merged): `docs/release-notes/v1.0.1.md` finalised; `docs/RELEASE_CHECKLIST.md` cleared of 1.0.0's ticks and checked again for 1.0.1, with S-64's in-app check (Check now, Install update, one prompt, settings kept) on the owner's 1.0.0 PC at once after publishing.
+- Pre-tag checks on the branch of pull request 81 after the merge of `main` (5 Dec 2026, on the owner's PC without administrator rights):
+  - `build/build.ps1 -Version 1.0.1`: frontend check, lint, 148 frontend tests, frontend build and bundle check, `soireehost.exe` built; `pecheck`: ASLR, high-entropy ASLR and DEP on;
+  - `go vet`, `golangci-lint` (also with `e2e`), `staticcheck`, `gosec`: clean; `govulncheck`: no vulnerabilities; `gitleaks dir`: no leaks; `check-crs.ps1`: CRS 4.31.0 archive and the 28 vendored files match;
+  - `go test ./...`: passed, apart from two failures caused by the PC, not the code: `TestConfigImport` (the known local port clash, as for 1.0.0) and `TestBodyLimit` once (the 413 response was cut by a connection reset while the whole suite ran; `internal/worker` is unchanged since `v1.0.0`, and the test passed three times out of three on its own). CI decides;
+  - up to date: Go 1.27.4, every direct Go module at its newest version, cloudflared 2026.12.0 and CRS 4.31.0; the Dependabot, code-scanning and secret-scanning alert lists empty.
