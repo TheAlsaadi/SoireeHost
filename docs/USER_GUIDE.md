@@ -32,7 +32,7 @@ This guide covers installing, publishing a first site, getting a permanent addre
 
 If it says it **cannot install from this folder**, other accounts can change files in the folder you ran it from. Move `soireehost.exe` to your Downloads folder and run it from there.
 
-To open SoiréeHost again later, use its icon in the notification area (it may be behind the **^** arrow on the taskbar) and choose **Open SoiréeHost**. Setup does not add a Start menu entry. Closing the window does not stop your sites.
+To open SoiréeHost again later, use its icon in the notification area (it may be behind the **^** arrow on the taskbar) and choose **Open SoiréeHost**. The icon is a champagne coupe on a dark plum tile; when your sites are not online, the coupe is an empty grey outline. Hover over it for the status in words. Setup does not add a Start menu entry. Closing the window does not stop your sites.
 
 ## What the Windows prompts mean
 
