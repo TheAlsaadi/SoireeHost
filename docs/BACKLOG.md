@@ -36,6 +36,11 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-26 | CI tests depend on the trycloudflare quick-tunnel service (proposed) | Med | M |
 | EN-27 | CI runs the slowest installed tests every time (proposed) | Low | S |
 | EN-28 | A saved tunnel token cannot be removed from the app (proposed) | Med | S |
+| EN-29 | An audit break cannot be explained or acknowledged (proposed) | Med | M |
+| EN-30 | Each audit page re-verifies the whole log under the change lock (proposed) | Low | S |
+| EN-31 | The audit log is never archived (proposed) | Low | M |
+| EN-32 | Nothing reminds the user of an unfinished update (proposed) | Med | S |
+| EN-33 | CI repeats its test-step PowerShell in nine places (proposed) | Low | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -239,3 +244,38 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** a **Remove token** button in Settings, with a confirmation, recorded in the change history. Screen change: needs the owner's approval.
 - **Files:** `frontend/` (Settings), `internal/ipc`, `internal/supervisor`, `internal/secrets`
 - **Value / effort:** Med / S. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-29: Explain an audit break (proposed)
+
+- **Problem:** once the change history reports a break, it reports it for good, and the Security page cannot say why. The anchor (SE-13) also reports a break after a crash or power loss in the middle of a write, and after a version that predates the anchor (`v1.0.0-rc.1`) has run on the same log (review finding PR3-3). The owner cannot tell those causes from tampering, so a lasting false alarm teaches them to ignore the real one.
+- **Change:** show each break with its likely cause from the log itself: the last entry before the break, any `supervisor.start` entry with no `supervisor.stop` before it (a crash), and the version that wrote the entries after the anchor. Offer an "I have checked this" action that records an audited `audit.acknowledged` entry naming the break, without hiding it. Screen change: needs the owner's approval, and ADR-0006 needs a note.
+- **Files:** `internal/audit`, `internal/supervisor`, `frontend/` (Security page)
+- **Value / effort:** Med / M. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-30: Verify the change history incrementally (proposed)
+
+- **Problem:** every page of the change history re-reads and re-hashes the whole log while holding the lock that every change waits on (review finding PR3-6). The log is never rotated, so this slows down over the years.
+- **Change:** keep the last verified offset, sequence and hash in memory and verify only what was added since; re-verify the whole file at start and on request.
+- **Files:** `internal/audit`, `internal/supervisor/control.go`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-31: Archive old change history (proposed)
+
+- **Problem:** `logs\audit\audit.log` only grows. The anchor names its newest entry only, so a plain rotation would look like entries cut off the front.
+- **Change:** archive the log in closed, chained segments (each new segment starts with an entry naming the previous segment's last sequence and hash), keep the segments read-only, and let the anchor stay on the open one. Needs an ADR-0006 amendment.
+- **Files:** `internal/audit`, `docs/adr/0006-supervisor-ipc-and-stores.md`
+- **Value / effort:** Low / M. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-32: Doctor reports an unfinished update (proposed)
+
+- **Problem:** an update that could not finish its rollback leaves the journal at `rolling_back`, `.previous` or `.failed` files in the program folder, and a "run Repair" message the user may have closed (review findings PR3-1 and PR3-2). Nothing reminds them later.
+- **Change:** a Doctor check (ADR-0012) for a journal, `.previous`, `.failed` or `.new` file in the program folder, and for an Apps entry version that differs from the running version, each with "Run Repair" as its fix.
+- **Files:** the Doctor check list (pull request 56), `internal/setup` (shared names)
+- **Value / effort:** Med / S. **Earliest:** with Doctor, after 1.0.0. Proposed, not decided.
+
+### EN-33: One script for the CI "did the test run" checks (proposed)
+
+- **Problem:** nine steps in `.github/workflows/ci.yml` repeat the same PowerShell: run `go test -v`, turn the failing lines into an annotation, and, in three of them, fail if a named test did not print `--- PASS`. The other six have no such check, and a copy that drifts could let a test that never ran pass.
+- **Change:** a `build/run-e2e.ps1 -Run <regexp> -Require <test names>` used by every such step, with a unit test for its matching.
+- **Files:** `.github/workflows/ci.yml`, `build/`
+- **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
