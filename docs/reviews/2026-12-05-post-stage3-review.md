@@ -6,7 +6,7 @@
 
 - **Diff:** `git diff 03f57bb ed3c5c4`, without docs. That is 101 files, +6277/-476 lines, most of it tests.
 - **Pull requests:** 35 (SE-03), 38 (GOE test gaps), 39 to 41 through 45 (SE-02, SE-04, SE-06, SE-08, SE-09, the SE-13 audit anchor, SE-15, UPD-1), 44 (Low findings, CR-4 to CR-7), 62 (toast spike, `build/spikes/`), 69 (coverage floors), 70 (EN-4 first run), 71 and 73 (setup SF-1 to SF-3, EN-23), 72 and 76 (CI), 74 (cloudflared 2026.12.0), and the Dependabot action bumps.
-- **Skills:** `differential-review`, with risk-first triage. `fp-check` was used on the three findings this review was least sure of (PR3-1, PR3-2 and PR3-3); all three held up. `sharp-edges` was used on the APIs that changed shape: `keepStopped`, `retryRestore`, `requireStopped`, `winsec.OpenPlainFile`, `weakenings.addVarying` and `audit.Open`.
+- **Skills:** `differential-review`, with risk-first triage. `fp-check` was used on the three findings this review was least sure of (PR3-1, PR3-2 and PR3-3). All three are real defects: the code path was traced and re-read. Under fp-check's gates, though, all three are **false positives as security vulnerabilities**. No attacker can trigger them, and the harm is to robustness (a missing program file, a mixed install, a false audit alarm), not code execution, privilege or disclosure. They are kept here as Low robustness findings, not as vulnerabilities. The full fp-check record (Step 0, phases 1 to 5, the six gates) is kept with the session notes outside the repository (`fp-check-pr3.md`). `sharp-edges` was used on the APIs that changed shape: `keepStopped`, `retryRestore`, `requireStopped`, `winsec.OpenPlainFile`, `weakenings.addVarying` and `audit.Open`.
 - **Earlier reviews read first:** the shared notes of the SE-13/SE-15 differential review (28 Nov), the winsec Medium-fix review (28 Nov) and the Phase 6 review (20 Nov). Their findings that were since fixed are listed under "Checked and fine". Nothing from them is repeated as new.
 - **Evidence:** the code and its tests, git history, ADR-0006 and ADR-0010, and the CI run and annotations for `ed3c5c4` (run 47520642326).
 - **Nothing was run on this PC.** Every finding comes from reading the code, with the reachability traced by hand.
@@ -21,7 +21,7 @@
 
 ## Summary
 
-Nothing High or Medium was found. The fixes fit together well where they meet. Four places need more care: a rollback that fails partway, the audit anchor across a version that predates it, the service manager's restart timer, and the release gate's view of skipped CI tests.
+Nothing High or Medium was found, and no finding is an exploitable vulnerability. PR3-1 to PR3-4 are robustness defects in error paths, and PR3-5 is a process gap. The fixes fit together well where they meet. Four places need more care: a rollback that fails partway, the audit anchor across a version that predates it, the service manager's restart timer, and the release gate's view of skipped CI tests.
 
 | ID | Severity | Where | Finding |
 | --- | --- | --- | --- |
