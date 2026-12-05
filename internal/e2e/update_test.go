@@ -31,7 +31,8 @@ import (
 //	1.0.0.exe       installed first (setuptesthooks)
 //	1.1.0.exe       a good update (setuptesthooks)
 //	1.2.0-fail.exe  1.2.0 whose supervisor refuses to start (updatetestfail)
-//	1.2.0.exe       a good 1.2.0, for the interrupted update
+//	1.2.0.exe       a good 1.2.0, for the interrupted update (setuptesthooks:
+//	                its repair reports the services at a rollback's handover)
 const updateBins = `C:\soireehost-ci\upd`
 
 // stageUpdate writes a manifest and program into the updates folder as the
