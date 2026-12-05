@@ -263,7 +263,7 @@ func TestFinishRestoredReportsPendingSteps(t *testing.T) {
 	unlocked := false
 	unlock := func() { unlocked = true }
 
-	if err := finishRestored(l, recovered{rolledBack: true}, unlock, done); err != done || unlocked {
+	if err := finishRestored(l, recovered{rolledBack: true}, unlock, done); !errors.Is(err, done) || unlocked {
 		t.Fatalf("steps already run: %v, unlocked %v", err, unlocked)
 	}
 	for name, rec := range map[string]recovered{
