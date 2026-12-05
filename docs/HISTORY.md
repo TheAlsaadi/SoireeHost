@@ -299,3 +299,14 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - `go test ./...`: passed, apart from two failures caused by the PC, not the code: `TestImportedOnlyFromTests` once (it walked the repository while another package's `testutil.SiteDir` folder was being removed) and `TestConfigImport` (127.0.0.1:8787 was held by a running `soireehost.exe` outside the test). Both pass on their own or with the port free, and CI on `f71febd` (run 47310343721) is green;
   - Release dry run 47517263843 on `f71febd`: two builds from separate clones matched (S-74), SBOMs, build provenance and the dry-run signed manifest, all green;
   - up to date: Go 1.27.4 (current stable), every direct Go module at its newest version, cloudflared 2026.12.0 and CRS 4.31.0 (both the newest releases); the Dependabot, code-scanning and secret-scanning alert lists empty. `npm audit` lists 9 Low entries for one advisory, GHSA-3924-r96c-gp9w (`minimatch` inside `eslint` and `typescript-eslint`, development only, not in the built frontend), below CI's Moderate bar; `npm outdated` shows minor updates only (TypeScript 7 stays out, as decided in Phase 7).
+
+## 1.0.1 (from 5 Dec 2026)
+
+- Post-Stage 3 review (pull request 79, 5 Dec 2026, `docs/reviews/2026-12-05-post-stage3-review.md`): nothing High or Medium; five Low findings, PR3-1 to PR3-5, and four Info. The owner decided to fix all five Low findings for 1.0.1.
+- Pull request 81 fixes them, one commit each, each with a test that fails before its fix:
+  - PR3-1: a restore that fails halfway puts back the program it moved aside (`TestRestoreFilesKeepsProgramWhenKeptCopyHeld`);
+  - PR3-2: a rollback finished by another version runs the restored version's own `setup repair`, or exits with code 1 asking for Repair (`TestFinishRestoredReportsPendingSteps`, a new isolation subtest); ADR-0010 amended;
+  - PR3-3: entries a pre-anchor version (rc.1) appended during an update from it are accepted once and re-anchored (`audit.anchored`, reason `older_version`), with every SE-13 detection kept (`TestAuditAfterRollbackToOlderVersion`, `TestOlderVersionAppendsAccepted`, `TestOlderVersionKeepsDetection`); ADR-0006's *Audit anchor* amended (proposed, for the owner to accept);
+  - PR3-4: the supervisor is disabled while an update or rollback changes its files or settings, so a queued recovery restart is refused (a new isolation subtest); what remains is a power cut while it is held, healed by the next setup run;
+  - PR3-5: the release tag gate refuses a commit whose every successful CI run skipped the quick-share, S-42 tunnel or first-site check (`build/releasegate`).
+- Release notes draft: `docs/release-notes/v1.0.1.md`.
