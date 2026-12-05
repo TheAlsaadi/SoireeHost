@@ -309,6 +309,10 @@ func moveProgramFile(src, dst string) error {
 	}
 }
 
+// moveProgram is moveProgramFile; a test replaces it to hold a file open
+// between two moves of a restore (PR3-1).
+var moveProgram = moveProgramFile
+
 func exists(p string) bool {
 	_, err := os.Lstat(p)
 	return err == nil
@@ -411,20 +415,33 @@ func restoreFiles(l Layout, oldHash string) error {
 			continue
 		}
 		if exists(f) {
-			if err := moveProgramFile(f, f+failedSuffix); err != nil {
+			if err := moveProgram(f, f+failedSuffix); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		}
-		if err := moveProgramFile(prev, f); err != nil {
+		if err := moveProgram(prev, f); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	for _, f := range programFiles(l) {
-		if exists(f + failedSuffix) {
-			if os.Remove(f+failedSuffix) != nil {
-				deleteAtRestart(f + failedSuffix)
+		failed := f + failedSuffix
+		if !exists(failed) {
+			continue
+		}
+		if !exists(f) {
+			// The kept copy could not be moved back (another program held
+			// it), so the file set aside is the only program there is: it
+			// goes back, and the error keeps the journal for Repair (PR3-1,
+			// CR-7). A .failed file is never deleted while its original
+			// name is empty.
+			if err := moveProgram(failed, f); err != nil {
+				errs = append(errs, err)
 			}
+			continue
+		}
+		if os.Remove(failed) != nil {
+			deleteAtRestart(failed)
 		}
 	}
 	_ = os.Remove(l.Exe() + newSuffix)
