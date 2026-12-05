@@ -135,9 +135,11 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 			t.Fatal("going offline did not change the settings")
 		}
 		release()
-		if code := runSetup(t, nil, "repair"); code != setup.CodeRolledBack {
+		code, out := runSetupOut(t, []string{servicesAtHandover}, "repair")
+		if code != setup.CodeRolledBack {
 			t.Fatalf("repair once the file is free exited %d, want %d", code, setup.CodeRolledBack)
 		}
+		checkHandover(t, out)
 		clearStaged(t)
 		back("rollback finished by the next repair")
 	})
@@ -193,10 +195,29 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 		if err := os.WriteFile(l.JournalPath(), b, 0o600); err != nil { //nolint:gosec // G703: the installed layout's own journal, on the CI runner
 			t.Fatal(err)
 		}
-		if code := runSetup(t, nil, "repair"); code != setup.CodeRolledBack {
+		code, out := runSetupOut(t, []string{servicesAtHandover}, "repair")
+		if code != setup.CodeRolledBack {
 			t.Fatalf("repair by the new program exited %d, want %d", code, setup.CodeRolledBack)
 		}
+		checkHandover(t, out)
 		clearStaged(t)
 		back("rollback after the new version's setup, finished by the new program")
 	})
+}
+
+// servicesAtHandover asks a setuptesthooks build to print the services'
+// state when a rollback finished by another version gives way to the
+// restored program's own repair.
+const servicesAtHandover = "SOIREEHOST_TEST_SERVICES_AT=handover"
+
+// checkHandover fails unless the restored program's repair was handed
+// stopped services. It stops every service first; a supervisor started
+// just before is still starting its workers and can outlast that stop's
+// deadline, which failed the repair (CI runs 47564744060 and 47567883944,
+// 5 Dec 2026).
+func checkHandover(t *testing.T, out string) {
+	t.Helper()
+	if !strings.Contains(out, "test services at handover: stopped") {
+		t.Errorf("the restored program's repair was not handed stopped services:\n%s", out)
+	}
 }

@@ -820,6 +820,7 @@ func finishRestored(l Layout, rec recovered, unlock func(), done error) error {
 	if h, err := fileHash(l.Exe()); err != nil || !strings.EqualFold(h, rec.oldHash) {
 		return again
 	}
+	testServicesAt("handover")
 	unlock()
 	if err := runInstalledRepair(l); err != nil {
 		return fail(CodeFailed, fmt.Errorf("an interrupted update was undone, but the previous version's own setup failed (%w): run Repair", err))
