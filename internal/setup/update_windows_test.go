@@ -259,23 +259,59 @@ func TestRestoreFilesKeepsProgramWhenKeptCopyHeld(t *testing.T) {
 func TestFinishRestoredReportsPendingSteps(t *testing.T) {
 	l := Layout{ProgramDir: t.TempDir()}
 	writeFile(t, l.Exe(), "restored")
+	restoredHash, err := fileHash(l.Exe())
+	if err != nil {
+		t.Fatal(err)
+	}
 	done := fail(CodeRolledBack, errors.New("rolled back"))
-	unlocked := false
+	var unlocked, started, repaired bool
+	var repairErr error
 	unlock := func() { unlocked = true }
+	oldStart, oldRepair := startRestored, runRestoredRepair
+	t.Cleanup(func() { startRestored, runRestoredRepair = oldStart, oldRepair })
+	startRestored = func() error { started = true; return nil }
+	runRestoredRepair = func(Layout) error { repaired = true; return repairErr }
+	reset := func() { unlocked, started, repaired, repairErr = false, false, false, nil }
 
-	if err := finishRestored(l, recovered{rolledBack: true}, unlock, done); !errors.Is(err, done) || unlocked {
-		t.Fatalf("steps already run: %v, unlocked %v", err, unlocked)
+	if err := finishRestored(l, recovered{rolledBack: true}, unlock, done); !errors.Is(err, done) || unlocked || started || repaired {
+		t.Fatalf("steps already run: %v, unlocked %v, started %v, repaired %v", err, unlocked, started, repaired)
 	}
 	for name, rec := range map[string]recovered{
 		"damaged journal": {rolledBack: true, stepsPending: true},
 		"another program": {rolledBack: true, stepsPending: true, oldHash: strings.Repeat("0", 64)},
 	} {
+		reset()
 		err := finishRestored(l, rec, unlock, done)
 		if ExitCode(err) != CodeFailed || !strings.Contains(err.Error(), "run Repair once more") {
 			t.Errorf("%s: %v (code %d), want CodeFailed asking for Repair", name, err, ExitCode(err))
 		}
-		if unlocked {
-			t.Errorf("%s: the setup lock was released", name)
+		if unlocked || repaired {
+			t.Errorf("%s: unlocked %v, repaired %v; the restored program must not run", name, unlocked, repaired)
 		}
+		if !started {
+			t.Errorf("%s: the supervisor was left stopped", name)
+		}
+	}
+
+	// The rollback left the services stopped for the restored program's
+	// repair, which starts them; this process must not start them first,
+	// or that repair has to stop a supervisor that is still starting.
+	rec := recovered{rolledBack: true, stepsPending: true, oldHash: restoredHash}
+	reset()
+	if err := finishRestored(l, rec, unlock, done); !errors.Is(err, done) {
+		t.Fatalf("restored program's repair passed: %v, want %v", err, done)
+	}
+	if !unlocked || !repaired || started {
+		t.Errorf("restored program's repair passed: unlocked %v, repaired %v, started by this process %v", unlocked, repaired, started)
+	}
+
+	reset()
+	repairErr = errors.New("exited with code 1: a SoiréeHost service did not stop")
+	err = finishRestored(l, rec, unlock, done)
+	if ExitCode(err) != CodeFailed || !strings.Contains(err.Error(), "did not stop") {
+		t.Errorf("restored program's repair failed: %v (code %d), want CodeFailed naming its reason", err, ExitCode(err))
+	}
+	if !started {
+		t.Error("restored program's repair failed: the supervisor was left stopped")
 	}
 }

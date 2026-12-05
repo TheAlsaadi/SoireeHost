@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/TheAlsaadi/SoireeHost/internal/supervisor"
@@ -375,4 +376,19 @@ func keepStopped(running, stop func() bool) bool {
 		}
 	}
 	return !running()
+}
+
+// lastLine is the last non-empty line of a program's output, at most 300
+// bytes, for an error that names why a child setup failed.
+func lastLine(out []byte) string {
+	lines := strings.Split(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n")
+	for _, line := range slices.Backward(lines) {
+		if l := strings.TrimSpace(line); l != "" {
+			if len(l) > 300 {
+				l = strings.ToValidUTF8(l[:300], "") + "…"
+			}
+			return l
+		}
+	}
+	return ""
 }

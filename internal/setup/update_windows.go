@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -642,8 +643,13 @@ func runInstalledRepair(l Layout) error {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
 		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+			if last := lastLine(out.Bytes()); last != "" {
+				return fmt.Errorf("exited with code %d: %s", ee.ExitCode(), last)
+			}
 			return fmt.Errorf("exited with code %d", ee.ExitCode())
 		}
 		return err
@@ -734,6 +740,16 @@ func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) erro
 		}
 	}
 	finishUpdate(l)
+	if !inProcess && len(errs) == 0 {
+		// The restored program's own repair runs next (finishRestored),
+		// stops every service first and starts the supervisor at its end.
+		// Started here, the supervisor would be stopped again while still
+		// starting its workers, which can outlast that repair's stop
+		// deadline, so the repair failed (CI, 5 Dec 2026). It stays stopped
+		// and disabled until then; finishRestored starts it when that
+		// repair cannot run or fails.
+		return rollbackResult(j.To, cause, nil)
+	}
 	if err := startSupervisor(); err != nil {
 		errs = append(errs, err)
 	}
@@ -805,9 +821,11 @@ func recoverUpdate(l Layout, sid string) (recovered, error) {
 // owns its install steps). That program is checked against the journal's
 // hash first, and this process releases the setup lock, because the
 // restored program's repair takes it itself and knows nothing of this
-// process (PR3-2). When the restored program cannot be checked, or its
-// repair fails, the result says Repair is needed; a rollback whose steps
-// did not run is never reported as done. Otherwise the result is done.
+// process (PR3-2). The rollback left the services stopped for that repair,
+// which starts them; when the restored program cannot be checked, or its
+// repair fails, this process starts the supervisor itself and the result
+// says Repair is needed; a rollback whose steps did not run is never
+// reported as done. Otherwise the result is done.
 func finishRestored(l Layout, rec recovered, unlock func(), done error) error {
 	if !rec.stepsPending {
 		return done
@@ -815,18 +833,28 @@ func finishRestored(l Layout, rec recovered, unlock func(), done error) error {
 	again := fail(CodeFailed, errors.New("an interrupted update was undone and the previous version's files and settings put back, "+
 		"but its own setup steps have not run yet: run Repair once more"))
 	if rec.oldHash == "" {
+		_ = startRestored()
 		return again
 	}
 	if h, err := fileHash(l.Exe()); err != nil || !strings.EqualFold(h, rec.oldHash) {
+		_ = startRestored()
 		return again
 	}
 	testServicesAt("handover")
 	unlock()
-	if err := runInstalledRepair(l); err != nil {
+	if err := runRestoredRepair(l); err != nil {
+		_ = startRestored()
 		return fail(CodeFailed, fmt.Errorf("an interrupted update was undone, but the previous version's own setup failed (%w): run Repair", err))
 	}
 	return done
 }
+
+// startRestored and runRestoredRepair are what finishRestored starts and
+// runs; tests replace them so no service or program is touched.
+var (
+	startRestored     = startSupervisor
+	runRestoredRepair = runInstalledRepair
+)
 
 // childOfUpdater reports whether this process was started by the
 // apply-update process the journal names, at the step where it runs the new
