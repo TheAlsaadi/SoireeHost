@@ -1,18 +1,19 @@
 # Hand-over
 
-Hand-over written 29 Nov 2026, updated 4 Dec 2026. The owner's Claude account was renewed, so there is no switch to another account; this file stays the status doc for fresh sessions until 1.0.0. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
+Hand-over written 29 Nov 2026, updated 5 Dec 2026. The owner's Claude account was renewed, so there is no switch to another account; this file stays the status doc for fresh sessions until 1.0.0. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
 
 **The split (owner, 28 Nov 2026):** the old account does everything that does not need the soak result. The new account does the rest, in the order below: soak result, records, `v1.0.0-rc.1`, the held pull requests, sign-off, `v1.0.0`.
 
 **Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (71% used on 28 Nov at about 21:30 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
 
-## 1. Current state (4 Dec 2026)
+## 1. Current state (5 Dec 2026)
 
-- Phases 0 to 6 are done. Phase 7: stages 1 to 4 done, and **`v1.0.0-rc.1` is published** as a pre-release: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.0-rc.1 (tag on `976d47000be23921d3ba6ed37d6200b8284d6730`, release run 46600542295).
+- Phases 0 to 7 are done (the owner signed off Phase 7 on 5 Dec 2026, on condition that S-64 passes in the `v1.0.0` VM check). Phase 7: stages 1 to 4 done, and **`v1.0.0-rc.1` is published** as a pre-release: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.0-rc.1 (tag on `976d47000be23921d3ba6ed37d6200b8284d6730`, release run 46600542295).
 - **Pull request 45 is merged** (merge commit `6cb260c`, 1 Dec 2026), with the fixes of 40, 39, 41 and 44. Its checks were green.
 - **Done 3 to 4 Dec 2026:** pull requests 68 to 73 merged (records, coverage, EN-1 and EN-4 with the owner's screen approval, installed setup tests with fixes SF-1 to SF-3, the fuzz job cap); the long fuzz run passed. See `docs/HISTORY.md`.
 - **Done 5 Dec 2026:** the tunnel-token check with a real hostname passed (all five checks; `docs/HISTORY.md`).
-- **Next:** the owner's sign-off on Phase 7, then `v1.0.0` with the S-64 VM check. Steps are in section 4.
+- **Done 5 Dec 2026:** the owner's sign-off on Phase 7 (conditional on S-64), recorded in `docs/HISTORY.md` and `docs/PLAN.md`; the release checklist cleared for 1.0.0 and `docs/release-notes/v1.0.0.md` written; the pre-tag checks run.
+- **Next:** the owner tags `v1.0.0`, approves the release run, checks and publishes the draft, then runs the S-64 update check in the VM. Steps and commands are in section 4.
 - **Held until `v1.0.0` is released** (section 5): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor, now based on `main`) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
 - Seen in the rc.1 VM check, not failures: the Apps entry shows no icon; the permission prompt says "Unknown publisher" (unsigned); SmartScreen was not exercised. Evidence on the owner's PC: `C:\Users\moham\SoireeHost-review-artifacts\rc1-vm`.
 
@@ -215,10 +216,104 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    - The stop check of install and repair and the whole setup rollback now have installed-system tests (pull requests 71 and 73).
    - Owner answers (ADR-0006 anchor accepted, Low findings accepted): done.
 
+5. **Done (5 Dec 2026):** the owner's sign-off on Phase 7, on condition that S-64 passes in the `v1.0.0` VM check. Recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`.
+
 **Remaining steps, in order:**
-5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
-6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
+
+6. **`v1.0.0`** (owner: tag, approval, publish). The checklist (`docs/RELEASE_CHECKLIST.md`) is cleared and its "Before tagging" items are checked, except CI on the commit to tag. The release notes are `docs/release-notes/v1.0.0.md`. Note that rc.1 contains UPD-1, so the one update from rc.1 can be rolled back for nothing; installing again works.
 7. After 1.0: section 5.
+
+### `v1.0.0` commands
+
+The pattern is section 3. One PowerShell window, in an up-to-date checkout of `main`. Tag the tip of `main` once the pull request with the 1.0.0 release notes has merged; check that its CI and CodeQL runs are green (every job, Isolation included), and look at the Dependabot, code-scanning and secret-scanning pages once more.
+
+```powershell
+git switch main
+```
+
+```powershell
+git pull --ff-only
+```
+
+```powershell
+$sha = git rev-parse origin/main
+```
+
+```powershell
+gh run list --commit $sha
+```
+
+Never move or reuse a tag: if the tag run fails after the push, fix the cause and release `1.0.1`.
+
+```powershell
+git tag -a v1.0.0 $sha -m "v1.0.0"
+```
+
+```powershell
+git push origin v1.0.0
+```
+
+```powershell
+$run = gh run list --workflow release.yml --branch v1.0.0 --limit 1 --json databaseId --jq '.[0].databaseId'
+```
+
+Approve the `manifest` job ("Review deployments", environment `release`):
+
+```powershell
+gh run view $run --web
+```
+
+```powershell
+gh run watch $run --exit-status
+```
+
+The run creates a draft release (not a pre-release, since the tag has no `-`). Put the release notes on it:
+
+```powershell
+gh release edit v1.0.0 --notes-file docs/release-notes/v1.0.0.md
+```
+
+Download the draft into a new folder and check it. Every hash line must end in `True`:
+
+```powershell
+$d = "$env:USERPROFILE\Downloads\soireehost-1.0.0"
+```
+
+```powershell
+gh release download v1.0.0 --dir $d
+```
+
+```powershell
+Get-Content "$d\SHA256SUMS" | ForEach-Object { $h, $n = $_ -split '\s+', 2; "$n $((Get-FileHash (Join-Path $d $n)).Hash -eq $h)" }
+```
+
+```powershell
+gh attestation verify "$d\soireehost.exe" --repo TheAlsaadi/SoireeHost --source-ref refs/tags/v1.0.0
+```
+
+In the VM restored to "clean": install the draft's `soireehost.exe` and check the install and uninstall items of the checklist. Then restore "clean" again, install rc.1 (its `soireehost.exe`, from `gh release download v1.0.0-rc.1 --pattern soireehost.exe` on the host, hash checked against its `SHA256SUMS`), set up a site and change a few settings, and take a snapshot "rc1-installed" with the VM powered off, ready for the update check.
+
+Publish as the latest full release:
+
+```powershell
+gh release edit v1.0.0 --draft=false --prerelease=false --latest
+```
+
+```powershell
+gh release view v1.0.0 --json isDraft,isPrerelease,url
+```
+
+```powershell
+Invoke-WebRequest https://github.com/TheAlsaadi/SoireeHost/releases/latest/download/manifest.json -UseBasicParsing | Select-Object -ExpandProperty Content
+```
+
+The manifest must name version `1.0.0`. Then, **at once**, the S-64 check in the VM started from "rc1-installed": Settings > Updates > **Check now** finds 1.0.0 ("Update ready"); **Install update** raises one Windows prompt; 1.0.0 runs (Settings > About), the control panel reopens, and the site and the changed settings are still there. An install can find an update only at `releases/latest`, which ignores drafts, so this check cannot run before publishing. If setup rolls the update back once (UPD-1 in rc.1), install it again and note it. If it fails otherwise, stop it spreading:
+
+```powershell
+gh release edit v1.0.0 --prerelease
+```
+
+When it passes: S-64 becomes Pass in `docs/SECURITY_CHECKLIST.md`, and `docs/HISTORY.md` records the release, its run and the checks. Then delete this file (it is the status doc until 1.0.0) and move on to section 5.
 
 ## 5. After 1.0.0
 

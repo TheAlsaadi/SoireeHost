@@ -167,7 +167,7 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
 - The three Dependabot alerts for `go-jose/v3` (GHSA-mgcc-cww5-fp2q, GHSA-4w3g-jfj2-cw2q, GHSA-vvm8-gf78-28g4) were dismissed as "vulnerable code not used", pointing to the acceptance in `docs/DEPENDENCIES.md`; `govulncheck` on `main` found nothing reachable. No Dependabot, code-scanning or secret-scanning alert is open.
 - Every item in `docs/RELEASE_CHECKLIST.md` under "Once, before the first release" is done.
 
-## Phase 7: hardening and release candidate (from 21 Nov 2026)
+## Phase 7: hardening and release candidate (21 Nov to 5 Dec 2026)
 
 - Started on the owner's word, 21 Nov 2026.
 - Readiness: Go 1.27.4 is the newest stable release; every direct Go module is at its newest version (`go list -m -u`); cloudflared 2026.11.1 and the Core Rule Set 4.30.0 are current (upstream watcher); `npm audit` finds nothing; Svelte, typescript-eslint and Vitest have minor updates, and TypeScript 7 is out but stays at 6 for 1.0 (a major change to the compiler, too late to take on before the release).
@@ -282,3 +282,20 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - D: after **Stop serving**, the address stopped serving the site;
   - E: `Get-NetTCPConnection -State Listen`, filtered to the soireehost and cloudflared processes, listed only `127.0.0.1` addresses.
   - `docs/SECURITY_CHECKLIST.md`: S-03 and S-06 record it as a manual check and lose their owner-accept notes. The README, user guide, test plan, plan checkbox, release checklist and hand-over no longer call the mode unverified; the rc.1 release notes stay as they were. Remaining for Phase 7: the owner's sign-off, then `v1.0.0` with the S-64 VM check.
+- **Phase 7 complete: the owner signed off on 5 Dec 2026**, on condition that S-64 (one-click update from the previous signed release) passes in the `v1.0.0` VM check: rc.1 installed, the update to 1.0.0 found, installed with one prompt, settings kept. If it fails, 1.0.0 is not published (`docs/RELEASE_CHECKLIST.md`, rollback triggers). The evidence:
+  - the 72-hour soak on `03f57bb` passed (99.883% availability outside the recovery windows, no memory or handle growth; 1 Dec 2026, above);
+  - the long fuzz run on the final code passed (run 47126362606 on `main` `d21d8f7`, 26 targets × 8 hours, no crasher; 4 Dec 2026);
+  - `docs/SECURITY_CHECKLIST.md`: every requirement in scope for 1.0 is Pass or a recorded manual check, except S-64 (Partial until the VM check above); S-17 is out of scope for 1.0, and the rows marked "Planned, post-1.0" belong to the features after 1.0;
+  - no high-severity finding open: no Fail row, and the Dependabot, code-scanning and secret-scanning alert lists empty on 5 Dec 2026; the seven Medium findings of the 12 Nov review and UPD-1 fixed (pull request 45), the Low findings fixed or accepted (3 Dec 2026);
+  - the owner's checks: the rc.1 VM install and uninstall (1 Dec 2026), the EN-4 first-run screen (3 Dec 2026), and the tunnel-token check with a real hostname (5 Dec 2026).
+  - The three Phase 7 boxes in `docs/PLAN.md` are ticked with this condition.
+
+## v1.0.0 (from 5 Dec 2026)
+
+- Preparation (5 Dec 2026): `docs/RELEASE_CHECKLIST.md` cleared of rc.1's ticks and checked again; release notes `docs/release-notes/v1.0.0.md`. Since the S-64 update check needs the release at `releases/latest` (`update.ManifestURL`), which ignores drafts, the checklist now runs it at once after publishing, with marking the release as a pre-release as the rollback.
+- Pre-tag checks on the code of `main` `f71febd` (the pull request adding the notes changes only documents), on the owner's PC without administrator rights:
+  - `build/build.ps1 -Version 1.0.0`: frontend check (0 errors, 0 warnings), lint, 144 frontend tests, frontend build and bundle check, `soireehost.exe` built; `pecheck`: ASLR, high-entropy ASLR and DEP on;
+  - `go vet`, `golangci-lint` (also with `e2e`), `staticcheck`, `gosec`: clean; `govulncheck`: no vulnerabilities; `gitleaks dir`: no leaks; `check-crs.ps1`: CRS 4.31.0 archive and the 28 vendored files match;
+  - `go test ./...`: passed, apart from two failures caused by the PC, not the code: `TestImportedOnlyFromTests` once (it walked the repository while another package's `testutil.SiteDir` folder was being removed) and `TestConfigImport` (127.0.0.1:8787 was held by a running `soireehost.exe` outside the test). Both pass on their own or with the port free, and CI on `f71febd` (run 47310343721) is green;
+  - Release dry run 47517263843 on `f71febd`: two builds from separate clones matched (S-74), SBOMs, build provenance and the dry-run signed manifest, all green;
+  - up to date: Go 1.27.4 (current stable), every direct Go module at its newest version, cloudflared 2026.12.0 and CRS 4.31.0 (both the newest releases); the Dependabot, code-scanning and secret-scanning alert lists empty. `npm audit` lists 9 Low entries for one advisory, GHSA-3924-r96c-gp9w (`minimatch` inside `eslint` and `typescript-eslint`, development only, not in the built frontend), below CI's Moderate bar; `npm outdated` shows minor updates only (TypeScript 7 stays out, as decided in Phase 7).

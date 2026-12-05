@@ -14,16 +14,16 @@ Written at the end of Phase 6 from the deploy-checklist review (20 Nov 2026). It
 
 ## Before tagging
 
-The ticks and the dated notes below are for `v1.0.0-rc.1`. Clear them and check each item again for the next release.
+The ticks and the dated notes below are for `v1.0.0` (rc.1's are in `docs/HISTORY.md`). Clear them and check each item again for the next release.
 
-- [x] Everything for the release is merged to `main`, and CI on that `main` commit is green: Go checks, frontend checks, build, secret scan, Semgrep, Isolation (with the timed first-site check and the S-42 capture), CodeQL. **(enforced:** a tag run refuses a commit that is not on `main` or has no successful CI run**)** (rc.1, 28 Nov 2026: not ticked. The commit to tag is chosen after the soak. The last completed `main` CI run checked was 46049051231 on `dc2e805`, with every job green, Isolation included; CodeQL 46049051065 green.) (rc.1, 1 Dec 2026: the 72-hour soak on `03f57bb` passed, `docs/HISTORY.md`. Tagged commit `976d470`, 1 Dec 2026: CI run 46596964863, every job green, Isolation included, and CodeQL run 46596964874 green. The Dependabot, code-scanning and secret-scanning lists were empty that day; GHSA-ghv9-86vm-4v8m (`cross-spawn`, development only) was fixed first, pull request 65.)
-- [x] No high-severity finding is open (`docs/SECURITY_CHECKLIST.md`, the Dependabot and code-scanning pages). (rc.1, 28 Nov 2026: the open Dependabot, code-scanning and secret-scanning alert lists are all empty (GitHub API). `docs/SECURITY_CHECKLIST.md` has no Fail row. The High items of the 12 Nov review are closed: SE-20 (`TestLoadJSONRefusesAdminAPI`), SE-22 (`TestNewRefusesWritableFolders`), SE-03 (pull request 35). Look at the alert pages again on the day of the tag.)
-- [x] The version is newer than the last published release. Installs refuse an older or equal version (S-62), so a reused number would reach nobody. (rc.1, 28 Nov 2026: `gh release list` and `git ls-remote --tags origin` are both empty, so `1.0.0-rc.1` is the first release.)
-- [x] `MIN_FROM` in `release.yml` is still right: raise it when this release can no longer read settings written by older ones. (rc.1, 28 Nov 2026: `0.1.0`, below `1.0.0-rc.1`. No release has written settings before; `config.SchemaVersion` is 1.)
-- [x] Key rotation: if `keys.json` changed, the release follows the three-release plan in `docs/UPDATE_KEY.md`. (rc.1, 28 Nov 2026: not needed. `keys.json` holds the one key `229bc25eefe83c4a`, last changed by `0383256` on 21 Nov, before any release.)
-- [x] `go.mod` and `go.sum` are tidy and `go.mod` has no `replace` directive. **(enforced** by CI's Go checks on the tagged commit**)** (rc.1, 28 Nov 2026: no `replace` directive; the tidy step passed in the Go checks of CI run 46049051231 on `dc2e805`, and neither file has changed since `03f57bb`. The tag run still requires CI on the tagged commit.)
-- [x] The Go toolchain in `go.mod` is the current stable release (the upstream watcher proposes it), and no `godebug` entry pins a behaviour Go has removed. (rc.1, 28 Nov 2026: `go.mod` says `go 1.27.4`, and `https://go.dev/VERSION?m=text` answers `go1.27.4`. No `toolchain` or `godebug` line, and no `//go:debug` comment.)
-- [x] The release notes name what changed, state the platform (Windows 11 x64 only), say the binary is not Authenticode-signed yet (until SignPath), and list known limits. (rc.1, which listed tunnel-token mode with a real hostname as not yet verified; checked by the owner on 5 Dec 2026, so 1.0.0 notes do not list it; 28 Nov 2026: `docs/release-notes/v1.0.0-rc.1.md`. The workflow writes its own short text on the draft, so put this file on the draft before publishing; the command is in `docs/HANDOFF.md`.)
+- [ ] Everything for the release is merged to `main`, and CI on that `main` commit is green: Go checks, frontend checks, build, secret scan, Semgrep, Isolation (with the timed first-site check and the S-42 capture), CodeQL. **(enforced:** a tag run refuses a commit that is not on `main` or has no successful CI run**)** (1.0.0, 5 Dec 2026: not ticked; the commit to tag is the merge of the pull request that adds the 1.0.0 release notes. Check its CI run on the day, `docs/HANDOFF.md` section 4.)
+- [x] No high-severity finding is open (`docs/SECURITY_CHECKLIST.md`, the Dependabot and code-scanning pages). (1.0.0, 5 Dec 2026: the open Dependabot, code-scanning and secret-scanning alert lists are all empty (GitHub API); `docs/SECURITY_CHECKLIST.md` has no Fail row; `govulncheck` finds nothing. `npm audit` lists 9 Low entries for one advisory, GHSA-3924-r96c-gp9w (`minimatch`, inside `eslint` and `typescript-eslint`, development only, not in the built frontend); CI fails only at Moderate. Look at the alert pages again on the day of the tag.)
+- [x] The version is newer than the last published release. Installs refuse an older or equal version (S-62), so a reused number would reach nobody. (1.0.0, 5 Dec 2026: the only release is `v1.0.0-rc.1`, and `1.0.0` is newer.)
+- [x] `MIN_FROM` in `release.yml` is still right: raise it when this release can no longer read settings written by older ones. (1.0.0, 5 Dec 2026: `0.1.0`; `config.SchemaVersion` is still 1 and `internal/config` has not changed in a way that stops 1.0.0 reading rc.1's settings.)
+- [x] Key rotation: if `keys.json` changed, the release follows the three-release plan in `docs/UPDATE_KEY.md`. (1.0.0, 5 Dec 2026: not needed. `keys.json` holds the one key `229bc25eefe83c4a`, last changed by `0383256` on 21 Nov, before any release.)
+- [x] `go.mod` and `go.sum` are tidy and `go.mod` has no `replace` directive. **(enforced** by CI's Go checks on the tagged commit**)** (1.0.0, 5 Dec 2026: no `replace` directive; every direct module is at its newest version (`go list -m -u`).)
+- [x] The Go toolchain in `go.mod` is the current stable release (the upstream watcher proposes it), and no `godebug` entry pins a behaviour Go has removed. (1.0.0, 5 Dec 2026: `go.mod` says `go 1.27.4`, and `https://go.dev/VERSION?m=text` answers `go1.27.4`. No `toolchain` or `godebug` line.)
+- [x] The release notes name what changed, state the platform (Windows 11 x64 only), say the binary is not Authenticode-signed yet (until SignPath), and list known limits. (1.0.0, 5 Dec 2026: `docs/release-notes/v1.0.0.md`. The workflow writes its own short text on the draft, so put this file on the draft before publishing; the command is in `docs/HANDOFF.md`.)
 
 ## Release
 
@@ -37,23 +37,22 @@ The ticks and the dated notes below are for `v1.0.0-rc.1`. Clear them and check 
 VirtualBox on this PC runs on top of Hyper-V. Take snapshots with the VM powered off (a live snapshot froze it), and give it host I/O cache, the VMSVGA display and 2 CPUs. A restart inside the VM sometimes hangs on a black screen; a reset recovers it.
 
 
-- [x] Download the draft's files. `SHA256SUMS` matches every file. (rc.1, 1 Dec 2026: all four listed files match; the manifest's size and SHA-256 match `soireehost.exe`.)
-- [x] `gh attestation verify soireehost.exe --repo TheAlsaadi/SoireeHost` passes. (rc.1, 1 Dec 2026: passed, with `--source-ref refs/tags/v1.0.0-rc.1`.)
-- [x] Install the draft's `soireehost.exe` on a clean Windows 11 VM: install window, Windows prompt, Apps entry, a site live through quick share in under 5 minutes. (rc.1, 1 Dec 2026: passed; the quick share link answered 200 4 min 19 s after opening the installer.)
-- [ ] On a VM running the previous release, the update is found, Install update raises one prompt, the new version runs, the control panel reopens, and the settings are kept (S-64; the first release has no previous one, so this starts with the second).
-- [x] Uninstall on the VM leaves no service, firewall rule, Apps entry or program file (moved files are gone after a restart). (rc.1, 1 Dec 2026: passed, settings kept by default.)
+- [ ] Download the draft's files. `SHA256SUMS` matches every file.
+- [ ] `gh attestation verify soireehost.exe --repo TheAlsaadi/SoireeHost` passes.
+- [ ] Install the draft's `soireehost.exe` on a clean Windows 11 VM: install window, Windows prompt, Apps entry, a site live through quick share in under 5 minutes.
+- [ ] Uninstall on the VM leaves no service, firewall rule, Apps entry or program file (moved files are gone after a restart).
 
 ## Publish
 
-A release candidate (`vX.Y.Z-rc.N`) is published as a GitHub pre-release (owner decision, 21 Nov 2026). `releases/latest` skips pre-releases, so installs on a candidate are not offered a later candidate; they are offered the next full release. A later candidate is installed by hand over the earlier one.
+A release candidate (`vX.Y.Z-rc.N`) is published as a GitHub pre-release (owner decision, 21 Nov 2026). `releases/latest` skips pre-releases, so installs on a candidate are not offered a later candidate; they are offered the next full release. A later candidate is installed by hand over the earlier one. A full release (`vX.Y.Z`) is published as the latest release, not a pre-release.
 
-- [x] Publish the draft. From now on, every install's daily check finds it. (rc.1: published 1 Dec 2026, 08:37:08 UTC, as a pre-release, so no install's check finds it.)
+- [ ] Publish the draft. From now on, every install's daily check finds it.
 
 ## After publishing
 
 - [ ] `https://github.com/TheAlsaadi/SoireeHost/releases/latest/download/manifest.json` serves the new manifest.
-- [ ] A VM on the previous release shows "Update ready" after Check now.
-- [x] HISTORY.md records the release, its workflow run and the checks above. (rc.1, 1 Dec 2026. The two items above do not apply to a candidate: the `releases/latest` manifest address answered 404.)
+- [ ] On a VM running the previous release: Check now finds the update ("Update ready"), Install update raises one prompt, the new version runs, the control panel reopens, and the settings are kept (S-64). Do this at once after publishing: installs look for updates only at `releases/latest` (`update.ManifestURL`), which ignores drafts and pre-releases, so it cannot be checked earlier. If it fails, it is a rollback trigger: mark the release as a pre-release at once (below). For 1.0.0 the previous release is `v1.0.0-rc.1`, and the owner's sign-off on Phase 7 depends on this item.
+- [ ] HISTORY.md records the release, its workflow run and the checks above.
 
 ## If a published release is bad
 
@@ -68,6 +67,6 @@ There is no downgrade path, by design (S-62): installs refuse anything older tha
 
 Decide these before publishing:
 
-- the VM update check above fails, or setup rolls the update back on the VM;
+- the VM update check (after publishing) fails, or setup rolls the update back on the VM, other than the one UPD-1 rollback from rc.1 that installing again fixes;
 - the S-42 capture or the timed first-site check fails on the release commit;
 - a report of a failed update or a lost setting, from anyone, before the release has been out a week.
