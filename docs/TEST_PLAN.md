@@ -97,7 +97,7 @@ Last run: passed, ended 1 Dec 2026, on `03f57bb`, with one static site through q
 | Setup (S-02) | Unit, then e2e | netsh command lines block inbound only; rules present after install, none allowing inbound, gone after uninstall |
 | Installed system (CI only) | e2e | Real cloudflared: quick share fetched over the internet, socket table and port scan, canary token in process list and logs, tampered binary refused and recovered, firewall rules (`internal/e2e/tunnel_test.go`) |
 | Phone over mobile data | Manual, owner | A hand-started CI run (`phone_minutes` input) prints a quick share link as a notice and keeps it up; the owner opens it on a phone |
-| Tunnel token with a real hostname | Manual | Not yet verified: the owner has no domain (owner decision, 14 Nov 2026); the release notes say so |
+| Tunnel token with a real hostname | Manual | Passed 5 Dec 2026 (owner, `v1.0.0-rc.1`, a domain the owner registered): site over HTTPS from a phone, unlisted hostname 404, online with its address, stopped after Stop serving, only loopback listeners |
 
 ## Phase 4 plan (protection, ADR-0008)
 

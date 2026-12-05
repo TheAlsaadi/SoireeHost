@@ -30,7 +30,7 @@ There are two ways to put a site online:
 | Address | A temporary `trycloudflare.com` address | A hostname on your domain |
 | You need | Nothing else | A domain on Cloudflare and a free Cloudflare account |
 | How long it lasts | Changes whenever the tunnel restarts | Stays the same |
-| Verified | Yes | With a stand-in only, not yet with a real domain |
+| Verified | Yes | Yes, with a real domain (5 Dec 2026) |
 
 Every site you publish is public: anyone with the address can reach it.
 

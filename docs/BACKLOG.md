@@ -35,6 +35,7 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-25 | A few very long files and functions | Low | M |
 | EN-26 | CI tests depend on the trycloudflare quick-tunnel service (proposed) | Med | M |
 | EN-27 | CI runs the slowest installed tests every time (proposed) | Low | S |
+| EN-28 | A saved tunnel token cannot be removed from the app (proposed) | Med | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -231,3 +232,10 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** run the slowest of them only when setup, update or service code changed, and always on `main` and before a release, so pull request CI stays fast.
 - **Files:** `.github/workflows/ci.yml`
 - **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-28: Remove a saved tunnel token (proposed)
+
+- **Problem:** the app can only replace a saved tunnel token. The only way to remove it is to uninstall with "Also remove settings, the tunnel token and logs". Found in the owner's tunnel-token check of 5 Dec 2026.
+- **Change:** a **Remove token** button in Settings, with a confirmation, recorded in the change history. Screen change: needs the owner's approval.
+- **Files:** `frontend/` (Settings), `internal/ipc`, `internal/supervisor`, `internal/secrets`
+- **Value / effort:** Med / S. **Earliest:** after 1.0.0. Proposed, not decided.

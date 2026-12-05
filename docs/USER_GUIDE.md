@@ -78,7 +78,7 @@ SoiréeHost guards the way in to your app and keeps damage contained if the app 
 
 ## A permanent address on your own domain
 
-This needs a domain whose DNS is on Cloudflare. **Note:** this mode is built and tested with a stand-in, but has not yet been verified end to end with a real domain.
+This needs a domain whose DNS is on Cloudflare.
 
 1. In SoiréeHost, open **Settings > Tunnel token** and choose **Open the Cloudflare dashboard**.
 2. In Cloudflare Zero Trust, go to **Networks > Tunnels** and create a tunnel of type **Cloudflared**. Give it a name.
@@ -177,7 +177,6 @@ For other problems, open an issue on GitHub with your SoiréeHost version (**Set
 
 ## Known issues
 
-- A permanent address with a tunnel token has not been verified with a real hostname.
 - No independent security review or paid audit has been done.
 - Private sites (Cloudflare Access) are not part of 1.0. Every site you publish is public.
 - The change history shows tampering with the file, not tampering by someone with full control of the PC (see [Settings and backups](#settings-and-backups)). Protecting a PC against its own administrator is outside what SoiréeHost does.

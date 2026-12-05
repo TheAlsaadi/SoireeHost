@@ -11,7 +11,8 @@ Hand-over written 29 Nov 2026, updated 4 Dec 2026. The owner's Claude account wa
 - Phases 0 to 6 are done. Phase 7: stages 1 to 4 done, and **`v1.0.0-rc.1` is published** as a pre-release: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.0-rc.1 (tag on `976d47000be23921d3ba6ed37d6200b8284d6730`, release run 46600542295).
 - **Pull request 45 is merged** (merge commit `6cb260c`, 1 Dec 2026), with the fixes of 40, 39, 41 and 44. Its checks were green.
 - **Done 3 to 4 Dec 2026:** pull requests 68 to 73 merged (records, coverage, EN-1 and EN-4 with the owner's screen approval, installed setup tests with fixes SF-1 to SF-3, the fuzz job cap); the long fuzz run passed. See `docs/HISTORY.md`.
-- **Next:** the tunnel-token check with a real hostname, the owner's sign-off on Phase 7, then `v1.0.0`. Steps are in section 4.
+- **Done 5 Dec 2026:** the tunnel-token check with a real hostname passed (all five checks; `docs/HISTORY.md`).
+- **Next:** the owner's sign-off on Phase 7, then `v1.0.0` with the S-64 VM check. Steps are in section 4.
 - **Held until `v1.0.0` is released** (section 5): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor, now based on `main`) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
 - Seen in the rc.1 VM check, not failures: the Apps entry shows no icon; the permission prompt says "Unknown publisher" (unsigned); SmartScreen was not exercised. Evidence on the owner's PC: `C:\Users\moham\SoireeHost-review-artifacts\rc1-vm`.
 
@@ -208,17 +209,16 @@ gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
    - the *Audit anchor* section of ADR-0006 is Accepted with option 1 (the DPAPI secrets store, as implemented); options 2 and 3 are not chosen;
    - the Low findings SE7-4, SE7-5, S12V-1 and S12V-4 are accepted for 1.0 without a fix.
 4. Phase 7 items settled (3 to 4 Dec 2026), details in `docs/HISTORY.md`:
-   - `docs/SECURITY_CHECKLIST.md`: S-03, S-04, S-06, S-21 and S-73 are Pass. Only **S-64** reads "Partial": it needs the update from rc.1 to 1.0.0 checked in the VM. S-03 and S-06 carry an owner-accept note, because tunnel-token mode with a real hostname is not verified; step 5 removes it.
+   - `docs/SECURITY_CHECKLIST.md`: S-03, S-04, S-06, S-21 and S-73 are Pass. Only **S-64** reads "Partial": it needs the update from rc.1 to 1.0.0 checked in the VM. S-03 and S-06 record the owner's tunnel-token check of 5 Dec 2026 (a real hostname, `v1.0.0-rc.1`, all five checks passed), so they have no owner-accept note.
    - Coverage (GOE-5): `internal/ipc` 85.5% and `internal/secrets` 93.9%, floors 85 and 93 (pull request 69).
    - EN-1 (change-history wording) and EN-4 (first run, "My own domain"): done, screen approved by the owner (pull request 70).
    - The stop check of install and repair and the whole setup rollback now have installed-system tests (pull requests 71 and 73).
    - Owner answers (ADR-0006 anchor accepted, Low findings accepted): done.
 
 **Remaining steps, in order:**
-5. **The tunnel-token check with a real hostname.** The owner has registered a domain and put it on Cloudflare (do not write the name in the repository). The owner runs it: the site is reachable over HTTPS; an unlisted hostname gets 404; disabling the site and removing the token take it offline. Passing lets S-03 and S-06 pass without the owner-accept note. Record it in `docs/HISTORY.md`.
-6. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
-7. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-8. After 1.0: section 5.
+5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
+6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
+7. After 1.0: section 5.
 
 ## 5. After 1.0.0
 
