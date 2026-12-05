@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -24,26 +26,38 @@ const (
 )
 
 // lockSetup takes the setup mutex, or fails with CodeBusy.
+//
+// A mutex belongs to the thread that took it, and only that thread can
+// release it, so the calling goroutine stays on its thread until unlock.
+// unlock may run more than once; only the first call does anything. A setup
+// action that hands over to another program's setup (the restored version's
+// repair after a rollback, PR3-2) unlocks first, so that program can take
+// the lock itself.
 func lockSetup() (unlock func(), err error) {
+	runtime.LockOSThread()
 	h, existed, err := winsec.CreateMutexSDDL(setupMutex, setupMutexSDDL)
 	if err != nil {
+		runtime.UnlockOSThread()
 		return nil, fmt.Errorf("creating the setup lock: %w", err)
 	}
 	if existed {
 		if o, err := winsec.OwnerOf(h); err != nil || (o != winsec.SIDAdministrators && o != winsec.SIDSystem) {
 			_ = windows.CloseHandle(h)
+			runtime.UnlockOSThread()
 			return nil, fail(CodeBusy, errors.New("the setup lock belongs to another account"))
 		}
 	}
 	ev, err := windows.WaitForSingleObject(h, 0)
 	if err != nil || (ev != windows.WAIT_OBJECT_0 && ev != windows.WAIT_ABANDONED) {
 		_ = windows.CloseHandle(h)
+		runtime.UnlockOSThread()
 		return nil, fail(CodeBusy, errors.New("another SoiréeHost setup is running; wait for it to finish"))
 	}
-	return func() {
+	return sync.OnceFunc(func() {
 		_ = windows.ReleaseMutex(h)
 		_ = windows.CloseHandle(h)
-	}, nil
+		runtime.UnlockOSThread()
+	}), nil
 }
 
 // requireAdmin fails with CodeNotElevated unless setup runs elevated, and

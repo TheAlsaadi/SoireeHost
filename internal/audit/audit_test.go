@@ -536,3 +536,124 @@ func TestAppendUnderAppendOnlyFolder(t *testing.T) {
 		t.Fatal("the audit file can be opened for overwriting")
 	}
 }
+
+// appendChained adds n entries that chain from the file's last line, as a
+// version that keeps no anchor (1.0.0-rc.1) would write them.
+func appendChained(t *testing.T, p string, n int) {
+	t.Helper()
+	ls := lines(t, p)
+	var last Entry
+	if err := json.Unmarshal(ls[len(ls)-1], &last); err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		e := Entry{Seq: last.Seq + 1, Time: last.Time.Add(time.Second), Actor: System.String(), Action: "supervisor.start",
+			Detail: map[string]string{"version": "1.0.0-rc.1", "i": string(rune('a' + i))}, Prev: last.Hash}
+		h, err := hashOf(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.Hash = h
+		b, err := json.Marshal(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ls = append(ls, b)
+		last = e
+	}
+	write(t, p, ls)
+}
+
+// PR3-3: entries an older version appended after the anchor are accepted
+// when Open is told such a version may have run; the log is anchored again
+// at its end with an audit.anchored entry, so no break stays for later
+// opens, which are told nothing.
+func TestOlderVersionAppendsAccepted(t *testing.T) {
+	l, p, m := newLog(t)
+	fill(t, l, 3)
+	appendChained(t, p, 2)
+	l2, rep, err := Open(p, m, AfterOlderVersion("1.0.0-rc.1"))
+	if err != nil || !rep.OK() {
+		t.Fatalf("open after an older version's entries: %v %+v", err, rep)
+	}
+	all, err := List(p, 0, 100)
+	if err != nil || len(all) != 6 {
+		t.Fatalf("entries %d, %v", len(all), err)
+	}
+	if a := all[5]; a.Action != "audit.anchored" || a.Detail["reason"] != "older_version" || a.Detail["version"] != "1.0.0-rc.1" ||
+		a.Detail["from_seq"] != "3" || a.Seq != 6 || a.Prev != all[4].Hash {
+		t.Fatalf("anchored entry %+v", a)
+	}
+	if _, err := l2.Append(user, SitePut, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, rep, err := Open(p, m); err != nil || !rep.OK() {
+		t.Fatalf("later open: %v %+v", err, rep)
+	}
+	// an older version that wrote nothing changes nothing
+	n := len(lines(t, p))
+	if _, rep, err := Open(p, m, AfterOlderVersion("1.0.0-rc.1")); err != nil || !rep.OK() || len(lines(t, p)) != n {
+		t.Fatalf("open with nothing appended: %v %+v, %d lines, want %d", err, rep, len(lines(t, p)), n)
+	}
+}
+
+// PR3-3 keeps SE-13: with AfterOlderVersion, entries cut off the end, a
+// deleted file, a rewritten log (with or without extra entries) and a
+// changed entry are all still reported, with or without an older version's
+// entries after them, and the break stays after the next open.
+func TestOlderVersionKeepsDetection(t *testing.T) {
+	older := AfterOlderVersion("1.0.0-rc.1")
+	rehash := func(t *testing.T, p string, n int) {
+		prev := genesis
+		var out [][]byte
+		for i := range n {
+			e := Entry{Seq: uint64(i + 1), Time: time.Date(2026, 11, 12, 10, 0, i, 0, time.UTC),
+				Actor: "S-1-5-21-9", Action: "site.put", Detail: map[string]string{"site": "forged"}, Prev: prev}
+			h, err := hashOf(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.Hash, prev = h, h
+			b, err := json.Marshal(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, b)
+		}
+		write(t, p, out)
+	}
+	for name, damage := range map[string]func(t *testing.T, p string){
+		"truncated":                   func(t *testing.T, p string) { write(t, p, lines(t, p)[:3]) },
+		"truncated, then appended":    func(t *testing.T, p string) { write(t, p, lines(t, p)[:3]); appendChained(t, p, 1) },
+		"deleted":                     func(t *testing.T, p string) { _ = os.Remove(p) },
+		"rehashed":                    func(t *testing.T, p string) { rehash(t, p, 5) },
+		"rehashed with extra entries": func(t *testing.T, p string) { rehash(t, p, 7) },
+		"anchored entry changed": func(t *testing.T, p string) {
+			ls := lines(t, p)
+			ls[4] = bytes.Replace(ls[4], []byte(`"i":"e"`), []byte(`"i":"x"`), 1)
+			write(t, p, ls)
+		},
+		"earlier entry removed, appended": func(t *testing.T, p string) {
+			ls := lines(t, p)
+			write(t, p, append(ls[:1], ls[2:]...))
+			appendChained(t, p, 2)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l, p, m := newLog(t)
+			fill(t, l, 5)
+			damage(t, p)
+			l2, rep, err := Open(p, m, older)
+			if !errors.Is(err, ErrBroken) || rep.OK() || l2 == nil {
+				t.Fatalf("not reported with an older version allowed: %v %+v", err, rep)
+			}
+			if _, err := l2.Append(System, SupervisorStart, nil); err != nil {
+				t.Fatal(err)
+			}
+			mustBreakAtOpen(t, p, m)
+			if _, rep, _ := Open(p, m, older); rep.OK() {
+				t.Fatal("the break did not stay")
+			}
+		})
+	}
+}

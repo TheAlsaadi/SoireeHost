@@ -249,7 +249,7 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 
 ### EN-29: Explain an audit break (proposed)
 
-- **Problem:** once the change history reports a break, it reports it for good, and the Security page cannot say why. The anchor (SE-13) also reports a break after a crash or power loss in the middle of a write, and after a version that predates the anchor (`v1.0.0-rc.1`) has run on the same log (review finding PR3-3). The owner cannot tell those causes from tampering, so a lasting false alarm teaches them to ignore the real one.
+- **Problem:** once the change history reports a break, it reports it for good, and the Security page cannot say why. The anchor (SE-13) also reports a break after a crash or power loss in the middle of a write, and after a version that predates the anchor (`v1.0.0-rc.1`) has run on the same log (review finding PR3-3; from 1.0.1 only a hand downgrade to rc.1 still does this, pull request 81). The owner cannot tell those causes from tampering, so a lasting false alarm teaches them to ignore the real one.
 - **Change:** show each break with its likely cause from the log itself: the last entry before the break, any `supervisor.start` entry with no `supervisor.stop` before it (a crash), and the version that wrote the entries after the anchor. Offer an "I have checked this" action that records an audited `audit.acknowledged` entry naming the break, without hiding it. Screen change: needs the owner's approval, and ADR-0006 needs a note.
 - **Files:** `internal/audit`, `internal/supervisor`, `frontend/` (Security page)
 - **Value / effort:** Med / M. **Earliest:** after 1.0.0. Proposed, not decided.

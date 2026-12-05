@@ -39,8 +39,10 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60
     permissions:
-      # actions: read lets a tag run check the commit's CI result
+      # actions: read lets a tag run check the commit's CI result, and
+      # checks: read lets it read that run's annotations (PR3-5)
       actions: read
+      checks: read
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -69,9 +71,14 @@ jobs:
           if ($env:REF -like 'refs/tags/v*') { $v = $env:REF.Substring('refs/tags/v'.Length) } else { $v = "0.0.0-dryrun.$env:RUN" }
           if ($v -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') { Write-Output "::error::'$v' is not a valid version"; exit 1 }
           "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
-      - name: A release is built only from main, after its CI passed
+      - name: A release is built only from main, after its CI passed with no skipped release tests
         # the build below skips the checks CI already ran on that commit
-        # (docs/RELEASE_CHECKLIST.md; deploy-checklist review, 20 Nov 2026)
+        # (docs/RELEASE_CHECKLIST.md; deploy-checklist review, 20 Nov 2026).
+        # A CI run in which Cloudflare refused quick tunnels passes with the
+        # quick-share test, the tunnel half of the S-42 capture and the
+        # first-site check skipped (pull request 76); such a run does not
+        # count here (post-Stage 3 review finding PR3-5). Re-run CI on the
+        # commit until one run has none of those skips.
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
@@ -82,8 +89,24 @@ jobs:
           git fetch --quiet origin main
           git merge-base --is-ancestor $env:SHA origin/main
           if ($LASTEXITCODE -ne 0) { Write-Output "::error::the tag points at $env:SHA, which is not on main"; exit 1 }
-          $ok = gh api "repos/$env:REPO/actions/workflows/ci.yml/runs?head_sha=$env:SHA&status=success&per_page=1" --jq '.total_count'
-          if ($LASTEXITCODE -ne 0 -or [int]$ok -lt 1) { Write-Output "::error::CI has not passed on $env:SHA"; exit 1 }
+          $runs = @(gh api "repos/$env:REPO/actions/workflows/ci.yml/runs?head_sha=$env:SHA&status=success&per_page=20" --jq '.workflow_runs[].id')
+          if ($LASTEXITCODE -ne 0 -or $runs.Count -lt 1) { Write-Output "::error::CI has not passed on $env:SHA"; exit 1 }
+          $clean = $false
+          foreach ($run in $runs) {
+            # a job's id is its check run's id; the jobs of the run's latest attempt
+            $jobs = @(gh api --paginate "repos/$env:REPO/actions/runs/$run/jobs?per_page=100" --jq '.jobs[].id')
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::could not list the jobs of CI run $run"; exit 1 }
+            $ann = @(foreach ($job in $jobs) {
+              gh api --paginate "repos/$env:REPO/check-runs/$job/annotations?per_page=100" --jq '.[] | {title, message, annotation_level}'
+              if ($LASTEXITCODE -ne 0) { Write-Output "::error::could not read the annotations of CI job $job"; exit 1 }
+            })
+            $ann | go run ./build/releasegate
+            $code = $LASTEXITCODE
+            if ($code -eq 0) { Write-Output "CI run $run passed on $env:SHA with no skipped release tests"; $clean = $true; break }
+            if ($code -ne 1) { Write-Output "::error::could not check the annotations of CI run $run"; exit 1 }
+            Write-Output "::warning::CI run $run on $env:SHA skipped tests a release needs"
+          }
+          if (-not $clean) { Write-Output "::error::every passing CI run on $env:SHA skipped the quick-share, S-42 tunnel or first-site check (Cloudflare refused quick tunnels); re-run CI on it, then tag again"; exit 1 }
       - name: Build
         shell: pwsh
         env:

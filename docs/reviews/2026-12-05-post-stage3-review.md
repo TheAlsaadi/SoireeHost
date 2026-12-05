@@ -35,9 +35,13 @@ Nothing High or Medium was found, and no finding is an exploitable vulnerability
 | PR3-8 | Info | `internal/supervisor/protection.go:41` | `addVarying` lets a caller bind a confirmation to any text |
 | PR3-9 | Info | `internal/winsec/acl_windows.go:560`; conventions skill reference line 32 | `ForceSDDLUnlessLinked` still has no caller, and the conventions skill still points to it |
 
+**Status, 5 Dec 2026:** the owner decided to fix PR3-1 to PR3-5 for 1.0.1; all five are fixed in pull request 81 (see each finding). PR3-6 to PR3-9 stay in the backlog.
+
 ## Findings
 
 ### PR3-1 (Low): a restore that fails halfway deletes the new program
+
+**Status:** Fixed for 1.0.1 (pull request 81, 5 Dec 2026): a `.failed` file whose original name is empty is moved back instead of deleted, so the program that was there stays runnable and the error keeps the journal for Repair. Test: `TestRestoreFilesKeepsProgramWhenKeptCopyHeld`, which holds the kept copy between the two moves through a hook on the move.
 
 **Where:** `restoreFiles`, `internal/setup/update_windows.go:411-431`.
 
@@ -63,6 +67,8 @@ The same sequence can delete `cloudflared.exe`. That one is recoverable through 
 
 ### PR3-2 (Low): a retried rollback skips the restored version's install steps
 
+**Status:** Fixed for 1.0.1 (pull request 81, 5 Dec 2026): the suggested fix, not the fallback. After a rollback another version finished, setup checks the restored program against the journal's `OldHash`, releases the setup lock and runs that program's own `setup repair`; when it cannot be checked or its repair fails, setup exits with code 1 and asks for Repair once more. The setup lock now keeps its goroutine on the thread that owns the mutex, so it can be released early. ADR-0010 records it. Tests: `TestFinishRestoredReportsPendingSteps`, and a subtest of `TestUpdateRollbackRestoresSystem` (CI isolation job) that finishes a rollback after 1.2.0's own setup with the 1.2.0 program.
+
 **Where:** `rollback` at `internal/setup/update_windows.go:688-704`, `inProcess` at `:751`, and `Repair` at `internal/setup/setup_windows.go:156`.
 
 **Problem:** CR-7 (pull request 44) keeps the journal at `rolling_back` when a restore can be retried, so that the next Repair tries again. The program that runs that Repair is whatever `soireehost.exe` is at that moment. That is usually the new version, because the first restore failed before moving it.
@@ -81,6 +87,8 @@ Each release owning its own install steps is the rule in ADR-0010's decision tab
 **Suggested fix:** after a rollback run by a program that is not the restored one, run the restored program's own `setup repair` as a child, as `runNewRepair` does for the new one. That program was just hash-checked against `OldHash`. If that is too much for 1.0.1, at least return `CodeFailed` with "run Repair once more" instead of `CodeRolledBack`.
 
 ### PR3-3 (Low): audit break after a rollback to rc.1 followed by a second update
+
+**Status:** Fixed for 1.0.1 (pull request 81, 5 Dec 2026), as a code change after all (owner's decision to fix all five). The supervisor reads setup's update journal at start; when its `from` version is below 1.0.0, `audit.Open` accepts entries that follow the anchor's entry and chain from it, and anchors the log again with an `audit.anchored` entry (reason `older_version`). Truncation, deletion, a rehash, a changed entry and a removal before the anchor are still breaks with this on, and added entries are still caught at every start without such a journal. ADR-0006's *Audit anchor* section records the reasoning. A downgrade by uninstalling and installing rc.1 by hand writes no journal and is still reported once. Tests: `TestAuditAfterRollbackToOlderVersion`, `TestOlderVersionAppendsAccepted`, `TestOlderVersionKeepsDetection`. The VM-check note for 1.0.0 (step 1 of the suggested fix) still applies to 1.0.0 itself.
 
 **Where:** `verifyReader` at `internal/audit/audit.go:331` and `Open` at `:136`, together with `restoreConfig`, which restores `config\` only.
 
@@ -105,6 +113,8 @@ Uninstalling 1.0.0 without "remove settings", then installing rc.1, then install
 
 ### PR3-4 (Low): UPD-1 narrows the restart race but does not close it
 
+**Status:** Fixed for 1.0.1 (pull request 81, 5 Dec 2026): Microsoft documents that a queued recovery restart cannot be cancelled, only refused by a disabled service. Apply-update and rollback set the supervisor to disabled before stopping it, and every start setup makes sets it back to automatic (as do install and repair). `keepStopped` stays as the check for a start already under way. What remains: a power cut while the supervisor is held leaves it disabled until the next setup run, which sets it back. Test: a subtest of `TestUpdateRollbackRestoresSystem` (CI isolation job) tries a recovery-style start after the snapshot check and during the rollback and wants both refused.
+
 **Where:** `ApplyUpdate` at `internal/setup/update_windows.go:117-127`, and `rollback` at `:685-704`.
 
 **Problem:** `keepStopped` polls the services and stops them again. The service manager's recovery action (restart after 5, 30 or 60 s, set in `configureService`) can still start the supervisor right after a poll.
@@ -119,6 +129,8 @@ Both windows are seconds long. They need a supervisor failure just before the up
 **Suggested fix:** take the timer away instead of racing it. At `StepStopped`, clear the supervisor's failure actions, or set its start type to disabled. Put them back in `finishUpdate` and at the end of `rollback`. `recoverUpdate`, and any Repair (`configureService`), already rewrite them, so a crash in between heals at the next setup run. Keep `keepStopped` as the check.
 
 ### PR3-5 (Low, process): the release gate accepts a run with skipped quick-share tests
+
+**Status:** Fixed for 1.0.1 (pull request 81, 5 Dec 2026): the tag gate reads the check-run annotations of each successful CI run on the tagged commit (`checks: read`) and accepts the commit only when one run has no "Quick share test skipped" or "First live site NOT MEASURED" annotation (`build/releasegate`). Pull request CI keeps the skip. Tests: `TestSkippedTestsRefused`, `TestMarkersMatchCI`, `TestReleaseGateChecksSkips`.
 
 **Where:** `.github/workflows/release.yml:85`, together with pull request 76's skip (`internal/e2e/quickshare_test.go`, `skipRefused`).
 
