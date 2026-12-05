@@ -309,4 +309,5 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - PR3-3: entries a pre-anchor version (rc.1) appended during an update from it are accepted once and re-anchored (`audit.anchored`, reason `older_version`), with every SE-13 detection kept (`TestAuditAfterRollbackToOlderVersion`, `TestOlderVersionAppendsAccepted`, `TestOlderVersionKeepsDetection`); ADR-0006's *Audit anchor* amended (proposed, for the owner to accept);
   - PR3-4: the supervisor is disabled while an update or rollback changes its files or settings, so a queued recovery restart is refused (a new isolation subtest); what remains is a power cut while it is held, healed by the next setup run;
   - PR3-5: the release tag gate refuses a commit whose every successful CI run skipped the quick-share, S-42 tunnel or first-site check (`build/releasegate`).
+- New logo, approved by the owner on 5 Dec 2026 (pull request 80): plum colours, the "SoiréeHost" wordmark and the tagline "Local Hosting Control Center".
 - Release notes draft: `docs/release-notes/v1.0.1.md`.
