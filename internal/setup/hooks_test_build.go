@@ -36,3 +36,20 @@ func testRestartAt(step Step) {
 	}
 	fmt.Printf("test restart at %s: started\n", step)
 }
+
+// testServicesAt prints whether any of the three services is not stopped
+// at point when the comma-separated SOIREEHOST_TEST_SERVICES_AT names it.
+// At "handover" a rollback finished by another version gives way to the
+// restored program's repair, which must find the services stopped: one it
+// has to stop while it is still starting can outlast the repair's stop
+// deadline (CI, 5 Dec 2026).
+func testServicesAt(point string) {
+	if !slices.Contains(strings.Split(os.Getenv("SOIREEHOST_TEST_SERVICES_AT"), ","), point) {
+		return
+	}
+	state := "stopped"
+	if servicesRunning() {
+		state = "running"
+	}
+	fmt.Printf("test services at %s: %s\n", point, state)
+}
