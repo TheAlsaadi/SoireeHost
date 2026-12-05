@@ -41,6 +41,8 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-31 | The audit log is never archived (proposed) | Low | M |
 | EN-32 | Nothing reminds the user of an unfinished update (proposed) | Med | S |
 | EN-33 | CI repeats its test-step PowerShell in nine places (proposed) | Low | S |
+| EN-34 | After an upgrade through the installer window, the running panel stays on the old version (proposed) | Med | S |
+| EN-35 | The setup window's heading "already installed" shows a focus ring (proposed) | Low | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -279,3 +281,17 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** a `build/run-e2e.ps1 -Run <regexp> -Require <test names>` used by every such step, with a unit test for its matching.
 - **Files:** `.github/workflows/ci.yml`, `build/`
 - **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
+
+### EN-34: Upgrade through the installer window leaves the old panel running (proposed)
+
+- **Problem:** found on the owner's PC, 5 Dec 2026: after "Upgrade to 1.0.0" from rc.1 the services ran 1.0.0, but the tray panel already open stayed on the old version until the owner quit it from the tray and reopened it.
+- **Change:** setup closes or restarts a running panel after an upgrade, or tells the user to quit and reopen it.
+- **Files:** `internal/setup`
+- **Value / effort:** Med / S. **Earliest:** 1.0.1. Proposed, not decided.
+
+### EN-35: A focus ring on the setup window's heading (proposed)
+
+- **Problem:** the heading "SoiréeHost is already installed" shows a visible focus ring although it is not interactive.
+- **Change:** do not give the heading focus, or give it no ring (check how focus is moved when the window opens).
+- **Files:** the setup window in `frontend/src`
+- **Value / effort:** Low / S. **Earliest:** 1.0.1. Proposed, not decided.
