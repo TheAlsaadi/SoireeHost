@@ -190,7 +190,7 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 		if b, err = j.Encode(); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(l.JournalPath(), b, 0o600); err != nil {
+		if err := os.WriteFile(l.JournalPath(), b, 0o600); err != nil { //nolint:gosec // G703: the installed layout's own journal, on the CI runner
 			t.Fatal(err)
 		}
 		if code := runSetup(t, nil, "repair"); code != setup.CodeRolledBack {
