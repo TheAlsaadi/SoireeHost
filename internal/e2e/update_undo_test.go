@@ -29,7 +29,11 @@ import (
 //     another program holds it open: the journal stays at rolling_back with
 //     the settings snapshot, setup exits with code 1, and the next repair,
 //     once the file is free, finishes the rollback and puts back the
-//     settings changed meanwhile.
+//     settings changed meanwhile;
+//   - a rollback interrupted after the new version's own setup ran (its
+//     Apps entry, services and folders in place), finished by the next
+//     repair, which the new program runs: the restored version's own setup
+//     runs too, so nothing of the new version's setup is left (PR3-2).
 func TestUpdateRollbackRestoresSystem(t *testing.T) {
 	if os.Getenv("SOIREEHOST_UPDATE_E2E") != "1" {
 		t.Skip("set SOIREEHOST_UPDATE_E2E=1; runs after TestApplyUpdate")
@@ -134,5 +138,37 @@ func TestUpdateRollbackRestoresSystem(t *testing.T) {
 		}
 		clearStaged(t)
 		back("rollback finished by the next repair")
+	})
+
+	t.Run("rollback after the new version's setup, finished by the new program", func(t *testing.T) {
+		stageUpdate(t, sign(t, "1.2.0", v120, priv), v120, "1.2.0")
+		// stopped once 1.2.0's own repair has run and its supervisor
+		// answers: the Apps entry now says 1.2.0
+		if code := runSetup(t, []string{"SOIREEHOST_TEST_KILL_AT=finished"}, "apply-update"); code != 99 {
+			t.Fatalf("apply-update exited %d, want the test kill code 99", code)
+		}
+		// A rollback writes rolling_back to the journal first; one stopped
+		// right after that (a power cut) leaves the journal so. The next
+		// repair is run by the installed program, which is still 1.2.0.
+		b, err := os.ReadFile(l.JournalPath())
+		if err != nil {
+			t.Fatal(err)
+		}
+		j, err := setup.DecodeJournal(b)
+		if err != nil || j.Step != setup.StepFinished {
+			t.Fatalf("journal step %q (%v), want %q", j.Step, err, setup.StepFinished)
+		}
+		j.Step = setup.StepRollingBack
+		if b, err = j.Encode(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(l.JournalPath(), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code := runSetup(t, nil, "repair"); code != setup.CodeRolledBack {
+			t.Fatalf("repair by the new program exited %d, want %d", code, setup.CodeRolledBack)
+		}
+		clearStaged(t)
+		back("rollback after the new version's setup, finished by the new program")
 	})
 }

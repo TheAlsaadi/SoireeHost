@@ -75,7 +75,9 @@ func Install(l Layout) error {
 	if err != nil {
 		return err
 	}
-	// an interrupted update is finished or undone before anything else
+	// an interrupted update is finished or undone before anything else; a
+	// version put back by it needs none of its own steps, because this one
+	// installs itself over it next
 	_ = winsec.EnablePrivileges("SeBackupPrivilege", "SeRestorePrivilege", "SeDebugPrivilege")
 	if _, err := recoverUpdate(l, sid); err != nil && ExitCode(err) != CodeRolledBack {
 		return err
@@ -149,13 +151,14 @@ func Repair(l Layout) error {
 	// SeDebugPrivilege lets setup wait for each service's process to end
 	_ = winsec.EnablePrivileges("SeDebugPrivilege")
 	if !child {
-		rolled, err := recoverUpdate(l, sid)
+		rec, err := recoverUpdate(l, sid)
 		if err != nil {
 			return err
 		}
-		if rolled {
-			// the restored program repeats its own steps when run again
-			return fail(CodeRolledBack, errors.New("an interrupted update was undone and the previous version restored; run Repair again if anything is still wrong"))
+		if rec.rolledBack {
+			// the restored version's own steps run here or in its own
+			// repair (PR3-2)
+			return finishRestored(l, rec, unlock, fail(CodeRolledBack, errors.New("an interrupted update was undone and the previous version restored and set up again")))
 		}
 	}
 	// cloudflared.exe is open while the tunnel runs

@@ -62,10 +62,10 @@ func ApplyUpdate(l Layout) error {
 	}
 	// opening the services' processes to wait for them
 	_ = winsec.EnablePrivileges("SeDebugPrivilege")
-	if rolled, err := recoverUpdate(l, sid); err != nil {
+	if rec, err := recoverUpdate(l, sid); err != nil {
 		return err
-	} else if rolled {
-		return fail(CodeRolledBack, errors.New("an interrupted update was undone; install the update again"))
+	} else if rec.rolledBack {
+		return finishRestored(l, rec, unlock, fail(CodeRolledBack, errors.New("an interrupted update was undone; install the update again")))
 	}
 	staged, m, err := openStaged(l)
 	if err != nil {
@@ -138,7 +138,7 @@ func ApplyUpdate(l Layout) error {
 	if !keepStopped(servicesRunning, stopServices) {
 		return rollback(l, sid, j, true, errors.New("a SoiréeHost service started again during the swap and did not stop"))
 	}
-	if err := runNewRepair(l); err != nil {
+	if err := runInstalledRepair(l); err != nil {
 		return rollback(l, sid, j, true, fmt.Errorf("the new version's setup: %w", err))
 	}
 	if err := step(StepFinished); err != nil {
@@ -619,11 +619,13 @@ func servicesRunning() bool {
 	return false
 }
 
-// runNewRepair runs the new program's own "setup repair", which unpacks its
-// cloudflared and applies its release's service, folder and firewall
-// settings. The journal names this process, so the child may run while it
-// holds the setup lock.
-func runNewRepair(l Layout) error {
+// runInstalledRepair runs the installed program's own "setup repair", which
+// unpacks its cloudflared and applies its release's service, folder and
+// firewall settings. During an update that is the new program, and the
+// journal names this process, so the child may run while it holds the
+// setup lock. After a rollback that another version finished it is the
+// restored program, and this process has released the lock (PR3-2).
+func runInstalledRepair(l Layout) error {
 	ctx, cancel := context.WithTimeout(context.Background(), finishTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, l.Exe(), "setup", "repair") // #nosec G204 -- the installed program, verified against the signed manifest, with fixed arguments
@@ -726,16 +728,28 @@ func rollback(l Layout, sid string, j Journal, inProcess bool, cause error) erro
 	return rollbackResult(j.To, cause, errs)
 }
 
+// recovered says what recoverUpdate did.
+type recovered struct {
+	// rolledBack: the previous version's files and settings are back.
+	rolledBack bool
+	// stepsPending: they were put back by a program that is not that
+	// version (a retried rollback, or one after the new version's own
+	// setup), so the restored version's install steps have not run (PR3-2).
+	stepsPending bool
+	// oldHash is the journal's OldHash, the SHA-256 the restored program
+	// must have, or "" when the journal was damaged.
+	oldHash string
+}
+
 // recoverUpdate finishes or undoes an update that was interrupted, before
-// any other setup action (ADR-0010). rolledBack reports that it put the
-// previous version back.
-func recoverUpdate(l Layout, sid string) (rolledBack bool, err error) {
+// any other setup action (ADR-0010).
+func recoverUpdate(l Layout, sid string) (recovered, error) {
 	b, err := os.ReadFile(l.JournalPath())
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return recovered{}, nil
 	}
 	if err != nil {
-		return false, err
+		return recovered{}, err
 	}
 	installed, _ := fileHash(l.Exe())
 	j, jerr := DecodeJournal(b)
@@ -757,19 +771,48 @@ func recoverUpdate(l Layout, sid string) (rolledBack bool, err error) {
 	case RecoverCleanup:
 		stopServices()
 		cleanupBeforeSwap(l)
-		return false, startSupervisor()
+		return recovered{}, startSupervisor()
 	case RecoverConfirm:
 		_ = startSupervisor()
 		if confirmVersion(l, j.To, confirmTimeout) == nil {
 			finishUpdate(l)
-			return false, nil
+			return recovered{}, nil
 		}
 	}
 	inProcess := jerr == nil && selfHash != "" && selfHash == j.OldHash
 	if err := rollback(l, sid, j, inProcess, errors.New("an interrupted update was found")); ExitCode(err) != CodeRolledBack {
-		return true, err
+		return recovered{rolledBack: true}, err
 	}
-	return true, nil
+	return recovered{rolledBack: true, stepsPending: !inProcess, oldHash: j.OldHash}, nil
+}
+
+// finishRestored ends a setup action whose recoverUpdate put the previous
+// version back. When that version's own install steps have not run, because
+// another version did the rollback, it runs the restored program's own
+// "setup repair", as an update runs the new one's (ADR-0010: each release
+// owns its install steps). That program is checked against the journal's
+// hash first, and this process releases the setup lock, because the
+// restored program's repair takes it itself and knows nothing of this
+// process (PR3-2). When the restored program cannot be checked, or its
+// repair fails, the result says Repair is needed; a rollback whose steps
+// did not run is never reported as done. Otherwise the result is done.
+func finishRestored(l Layout, rec recovered, unlock func(), done error) error {
+	if !rec.stepsPending {
+		return done
+	}
+	again := fail(CodeFailed, errors.New("an interrupted update was undone and the previous version's files and settings put back, "+
+		"but its own setup steps have not run yet: run Repair once more"))
+	if rec.oldHash == "" {
+		return again
+	}
+	if h, err := fileHash(l.Exe()); err != nil || !strings.EqualFold(h, rec.oldHash) {
+		return again
+	}
+	unlock()
+	if err := runInstalledRepair(l); err != nil {
+		return fail(CodeFailed, fmt.Errorf("an interrupted update was undone, but the previous version's own setup failed (%w): run Repair", err))
+	}
+	return done
 }
 
 // childOfUpdater reports whether this process was started by the

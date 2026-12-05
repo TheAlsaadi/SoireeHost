@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -246,6 +247,35 @@ func TestRestoreFilesKeepsProgramWhenKeptCopyHeld(t *testing.T) {
 	for _, f := range programFiles(l) {
 		if got := readFile(t, f); got != "running "+filepath.Base(f) {
 			t.Fatalf("%s not restored on the next try: %q", filepath.Base(f), got)
+		}
+	}
+}
+
+// PR3-2: a rollback that another version finished is reported as done only
+// once the restored version's own setup has run. When the restored program
+// cannot be checked against the journal (a damaged journal, or another
+// file in place), the result says Repair is needed, and the setup lock is
+// kept: no other program runs.
+func TestFinishRestoredReportsPendingSteps(t *testing.T) {
+	l := Layout{ProgramDir: t.TempDir()}
+	writeFile(t, l.Exe(), "restored")
+	done := fail(CodeRolledBack, errors.New("rolled back"))
+	unlocked := false
+	unlock := func() { unlocked = true }
+
+	if err := finishRestored(l, recovered{rolledBack: true}, unlock, done); err != done || unlocked {
+		t.Fatalf("steps already run: %v, unlocked %v", err, unlocked)
+	}
+	for name, rec := range map[string]recovered{
+		"damaged journal": {rolledBack: true, stepsPending: true},
+		"another program": {rolledBack: true, stepsPending: true, oldHash: strings.Repeat("0", 64)},
+	} {
+		err := finishRestored(l, rec, unlock, done)
+		if ExitCode(err) != CodeFailed || !strings.Contains(err.Error(), "run Repair once more") {
+			t.Errorf("%s: %v (code %d), want CodeFailed asking for Repair", name, err, ExitCode(err))
+		}
+		if unlocked {
+			t.Errorf("%s: the setup lock was released", name)
 		}
 	}
 }
