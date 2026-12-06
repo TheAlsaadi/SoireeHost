@@ -626,6 +626,51 @@ func (s *Supervisor) secretSet(c winsec.Caller, p *ipc.SecretSetParams) (any, *i
 	return res, nil
 }
 
+// secretRemove deletes the saved tunnel token (EN-28). Only the tunnel token
+// can be removed: every other secret in the store (the audit anchor among
+// them) is the supervisor's own. The call holds the change lock and then
+// tunnelMu (the fixed order, ADR-0007 section 9), so it cannot interleave
+// with a config change, a token set or another tunnel plan. The token cannot
+// be put back, so the audit entry is written first and a failure to write it
+// refuses the call (S-32, S-36). The tunnel plan pushed afterwards has no
+// token, so the launcher stops the token tunnel; quick shares are untouched.
+func (s *Supervisor) secretRemove(c winsec.Caller, p *ipc.SecretRemoveParams) (any, *ipc.Error) {
+	if p.Name != secrets.TunnelToken {
+		// the name is not repeated: a caller that pasted a token into the
+		// wrong field must not get it back in an error (S-40)
+		return nil, ipc.Errorf(ipc.CodeInvalid, "Only the tunnel token can be removed.")
+	}
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
+	s.tunnelMu.Lock()
+	defer s.tunnelMu.Unlock()
+	st, err := s.secrets.Status(p.Name)
+	if err != nil {
+		return nil, ipc.Errorf(ipc.CodeInternal, "The secrets could not be read.")
+	}
+	if !st.Set {
+		return nil, ipc.Errorf(ipc.CodeNotFound, "No tunnel token is saved.")
+	}
+	actor := actorOf(c.SID)
+	detail := map[string]string{"name": p.Name}
+	if s.record(actor, audit.SecretRemove, detail) != nil {
+		return nil, errNotAudited
+	}
+	if err := s.secrets.Remove(p.Name); err != nil {
+		_ = s.record(actor, audit.SecretRemoveFailed, map[string]string{"name": p.Name})
+		// part of the pair may be gone: the tunnel follows what is stored
+		_ = s.pushTunnelLocked()
+		return nil, ipc.Errorf(ipc.CodeInternal, "The token could not be removed. Try again.")
+	}
+	res := ipc.SecretStatusResult{}
+	if err := s.pushTunnelLocked(); err != nil && !errors.Is(err, errWorkerDown) {
+		res.Warnings = append(res.Warnings, "Removed, but the tunnel did not stop: "+tunnelErrText(err))
+	}
+	st, _ = s.secrets.Status(p.Name)
+	res.Secrets = []ipc.SecretStatus{{Name: st.Name, Set: st.Set, SetAt: st.SetAt}}
+	return res, nil
+}
+
 // capitalise upper-cases the first letter of an ASCII sentence.
 func capitalise(s string) string {
 	if s == "" || s[0] < 'a' || s[0] > 'z' {

@@ -1,6 +1,6 @@
 # ADR-0006: Supervisor, named pipes, stores and service setup
 
-**Status:** Accepted by the owner on 12 Nov 2026
+**Status:** Accepted by the owner on 12 Nov 2026. Amendment of 6 Dec 2026 (EN-28, `secret.remove` in the control API table): proposed, for release 1.0.2
 **Date:** 12 Nov 2026
 **Deciders:** Owner
 
@@ -78,6 +78,7 @@ If the supervisor cannot create a pipe because the name already exists, it logs 
 | `site.remove`, `site.set_enabled` | | Audit entry |
 | `secret.set` | Set or replace the tunnel token | Write-only (S-35); confirmation required when one is already set (changing the tunnel is S-32) |
 | `secret.status` | Which secrets are set, and when | No values, ever |
+| `secret.remove` | Delete the tunnel token (EN-28, amendment of 6 Dec 2026, release 1.0.2) | Only `tunnel_token`; every other name (the audit anchor included) is refused without being repeated. Not a weakening change, so no confirmation token; the control panel asks first. Audited as `secret.remove` before the delete, and refused if the entry cannot be written, because the token cannot be put back; a delete that then fails adds `secret.remove.failed`. `not_found` when no token is saved. What it does to the tunnel: ADR-0007 section 5 |
 | `audit.list` | Page through the audit log | Includes the result of a chain check |
 
 No method takes a command line, and the only path any method accepts is a site folder to publish, which is resolved and checked, never written (S-31). Weakening actions return `confirmation_required` until the request carries the single-use confirmation token the supervisor issued for exactly that change (ADR-0009, SE-27), and every accepted change writes an audit entry naming the caller's SID. A weakening change stands only with its entry: if the audit log cannot be written, the change is undone before any worker loads it and the call fails, and replacing the tunnel token is audited before the token is written (Phase 7 Stage 3, 21 Nov 2026) (S-32).

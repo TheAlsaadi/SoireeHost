@@ -51,13 +51,14 @@ func TestDecodeRequest(t *testing.T) {
 		"fw events":   `{"id":6,"method":"firewall.events","params":{"site_id":"blog","before":"2026-11-15T10:00:00Z","limit":50}}`,
 		"fw all":      `{"id":7,"method":"firewall.events"}`,
 		"enable conf": `{"id":8,"method":"site.set_enabled","params":{"id":"a","enabled":true,"confirmation":"0123456789abcdef0123456789abcdef"}}`,
+		"secret.rm":   `{"id":9,"method":"secret.remove","params":{"name":"tunnel_token"}}`,
 	}
 	for name, in := range good {
 		if _, _, err := DecodeRequest([]byte(in)); err != nil {
 			t.Errorf("%s refused: %v", name, err)
 		}
 	}
-	bad := map[string]string{
+	bad := map[string]string{ //nolint:gosec // G101: test requests with a fake confirmation token
 		"unknown method":      `{"id":1,"method":"exec.run","params":{"cmd":"calc"}}`,
 		"unknown top field":   `{"id":1,"method":"status.get","sudo":true}`,
 		"unknown param field": `{"id":1,"method":"config.rollback","params":{"revision":1,"path":"C:\\x"}}`,
@@ -71,6 +72,10 @@ func TestDecodeRequest(t *testing.T) {
 		"fw path":             `{"id":6,"method":"firewall.events","params":{"file":"C:\\Windows\\win.ini"}}`,
 		"fw bad time":         `{"id":6,"method":"firewall.events","params":{"before":"yesterday"}}`,
 		"firewall directives": `{"id":3,"method":"site.put","params":{"site":{"id":"a","firewall":{"mode":"block","directives":"SecRuleEngine Off"}}}}`,
+		// EN-28: secret.remove takes a name and nothing else
+		"remove with value": `{"id":9,"method":"secret.remove","params":{"name":"tunnel_token","value":"x"}}`,
+		"remove with path":  `{"id":9,"method":"secret.remove","params":{"name":"tunnel_token","path":"x.bin"}}`,
+		"remove confirm":    `{"id":9,"method":"secret.remove","params":{"name":"tunnel_token","confirmation":"0123456789abcdef0123456789abcdef"}}`,
 	}
 	for name, in := range bad {
 		if _, _, err := DecodeRequest([]byte(in)); err == nil {

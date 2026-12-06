@@ -61,6 +61,10 @@ const (
 	// first start after the upgrade that added it) or its anchor could not
 	// be read (SE-13).
 	AuditAnchored
+	// SecretRemove is written before a saved tunnel token is deleted, and
+	// SecretRemoveFailed if the delete then fails (EN-28).
+	SecretRemove
+	SecretRemoveFailed
 	actionEnd
 )
 
@@ -86,6 +90,8 @@ var actionNames = [actionEnd]string{
 	SupervisorStop:      "supervisor.stop",
 	WorkerRestart:       "worker.restart",
 	AuditAnchored:       "audit.anchored",
+	SecretRemove:        "secret.remove",
+	SecretRemoveFailed:  "secret.remove.failed",
 }
 
 func (a Action) valid() bool { return a > actionInvalid && a < actionEnd }

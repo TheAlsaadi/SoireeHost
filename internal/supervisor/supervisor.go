@@ -150,7 +150,7 @@ type Supervisor struct {
 		revision uint64
 		times    int
 	}
-	tunnelMu sync.Mutex // serialises tunnel plans and secret.set (GO-6); taken after changeMu
+	tunnelMu sync.Mutex // serialises tunnel plans, secret.set and secret.remove (GO-6); taken after changeMu
 	web      *workerMgr
 	tunnel   *workerMgr
 
