@@ -303,3 +303,10 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Files:** the setup window in `frontend/src`
 - **Value / effort:** Low / S. **Earliest:** 1.0.1.
 - **Status:** done on 6 Dec 2026 for 1.0.2. Focus still moves to the heading when a screen opens, so a screen reader reads it, but `h1` and `h2` with `tabindex="-1"` no longer draw the ring (`styles/app.css`): Chromium matches `:focus-visible` for script focus on a page that opened before any click. Buttons and fields keep theirs. The first-run steps use the same headings. Component test in `SetupWindow.test.ts`; before and after screenshots, light and dark, in `docs/design/en-34-35/`.
+
+### EN-36: MCP approval requests in plain words (proposed)
+
+- **Problem:** an AI app's request to change a site shows the changed settings as raw JSON in Settings, for example `firewall = {"mode":"off","paranoia_level":1}`. The values are all there, as ADR-0011 section 5 asks, but a user who does not read JSON may not see that it turns the firewall off.
+- **Change:** build the approval sentence from the panel's own words for each setting (for example "Firewall: off (was Block)", "Proxy target: 127.0.0.1:8080"), keep the values exact, and keep the whole call shown somewhere for those who want it. The supervisor's summary would then carry structured fields, not one sentence. Screen change: needs the owner's approval.
+- **Files:** `internal/supervisor/approvals.go`, `internal/ipc/mcp.go`, `frontend/src/screens/Settings.svelte`, `frontend/src/lib/i18n/en.ts`
+- **Value / effort:** Med / M. **Earliest:** after 1.1. Proposed, not decided. The owner approved the 1.1 screen with the raw form ("Approve as is", 6 Dec 2026).

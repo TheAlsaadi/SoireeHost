@@ -392,5 +392,7 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
     `TestMCPSetupTurnsMCPOff` checks that install, repair and uninstall each turn MCP off.
   - **`code-review` (high):** four findings, all fixed. The serious one: if the "off" setting could not be saved, MCP came back on at the next start. Now the state file is removed instead (`TestMCPOffWhenStateCannotBeWritten`).
   - **`differential-review`:** nothing at Medium or above; two Low notes accepted.
+  - **CI:** run 47672216442 green on `2f6aa93`, including the Isolation job with `TestMCPPipeOnInstalledSystem` and `TestMCPSetupTurnsMCPOff`. The first run (47670868402) failed: the setup test held service handles, which kept uninstall from finishing before the reinstall, so the test now holds none and runs after the other setup tests.
   - **Protocol revision:** the 2026-07-28 MCP revision has no `initialize`, so the role now offers only 2025-03-26 to 2025-11-25. A client that speaks both revisions falls back to `initialize`. Support for 2026-07-28 itself is left for later (ADR-0011, build record).
-  - **Left before the 1.1 tag:** the owner's VM check and real AI app test (steps in pull request 58), and the owner's approval of the Settings screen (screenshots in `docs/design/mcp-1-1/`).
+  - **Screen:** the owner approved Settings > Connect an AI app as it is ("Approve as is", 6 Dec 2026; screenshots in `docs/design/mcp-1-1/`). The approval requests show changed settings as raw values. Plain words were offered and kept for later as EN-36 (proposed).
+  - **Left before the 1.1 tag:** the owner's VM check and real AI app test (steps in pull request 58).
