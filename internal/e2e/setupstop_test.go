@@ -175,3 +175,8 @@ func plant(t *testing.T, path string) {
 		t.Fatalf("giving %s to Users: %v", path, err)
 	}
 }
+
+// TestMCPSetupTurnsMCPOff is here, after the other setup tests, because it
+// uninstalls and installs again (Go runs a package's tests in file order).
+// The body is checkSetupTurnsMCPOff in mcp_test.go.
+func TestMCPSetupTurnsMCPOff(t *testing.T) { checkSetupTurnsMCPOff(t) }
