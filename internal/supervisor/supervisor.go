@@ -128,7 +128,7 @@ type Options struct {
 	// UpdateJournal is apply-update's journal in the program folder
 	// (UpdateJournalName beside soireehost.exe). Status reports an update
 	// as interrupted while one is there and has not changed for
-	// updateStalled (S-63). Empty skips the check, as most tests do.
+	// UpdateStalled (S-63). Empty skips the check, as most tests do.
 	UpdateJournal string
 	// DoctorProbes replace Doctor's readers of Windows state in tests
 	// (ADR-0012); the zero value uses the production readers.

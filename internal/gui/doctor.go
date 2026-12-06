@@ -3,10 +3,14 @@ package gui
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
+	"github.com/TheAlsaadi/SoireeHost/internal/setup"
 	"github.com/TheAlsaadi/SoireeHost/internal/svccheck"
+	"github.com/TheAlsaadi/SoireeHost/internal/version"
 	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
 )
 
@@ -20,51 +24,114 @@ func (s *Control) DoctorRun(ctx context.Context) (ipc.DoctorResult, error) {
 
 // doctorLocal are the readers of the panel's own checks; tests replace them.
 type doctorLocal struct {
-	running func(name string) (bool, error)
-	read    func(name string) (svccheck.Got, error)
-	exe     func() (string, error)
+	running     func(name string) (bool, error)
+	read        func(name string) (svccheck.Got, error)
+	exe         func() (string, error)
+	leftovers   func(dir string, now time.Time) (setup.UpdateLeftovers, error)
+	appsVersion func() (string, error)
 }
 
-var defaultDoctorLocal = doctorLocal{running: svccheck.Running, read: svccheck.Read, exe: installedExe}
+var defaultDoctorLocal = doctorLocal{running: svccheck.Running, read: svccheck.Read, exe: installedExe,
+	leftovers: setup.FindUpdateLeftovers, appsVersion: setup.AppsEntryVersion}
 
 // DoctorLocal runs the checks that belong to the control panel: whether the
 // supervisor service runs and answers (svc.supervisor), which must work when
-// it does not, and the three services' configuration (svc.identity), which
-// interactive users may read and the supervisor may not. Both only read, as
-// the signed-in user, without elevation (S-76).
+// it does not; the three services' configuration (svc.identity), which
+// interactive users may read and the supervisor may not; and what an
+// unfinished update left (upd.unfinished, EN-32), from the program folder
+// and the Settings > Apps entry, which setup owns and the supervisor cannot
+// name (setup imports it). All only read, as the signed-in user, without
+// elevation (S-76).
 func (s *Control) DoctorLocal(ctx context.Context) []ipc.DoctorCheck {
 	l := s.doctor
 	if l.running == nil {
 		l = defaultDoctorLocal
 	}
-	return []ipc.DoctorCheck{s.checkSupervisor(ctx, l), checkIdentity(l)}
+	sup, running := s.checkSupervisor(ctx, l)
+	return []ipc.DoctorCheck{sup, checkIdentity(l), checkUnfinished(l, running, time.Now())}
 }
 
 func repairFix() *ipc.DoctorFix { return &ipc.DoctorFix{ID: ipc.FixRepair} }
 
-func (s *Control) checkSupervisor(ctx context.Context, l doctorLocal) ipc.DoctorCheck {
+// checkSupervisor also returns the version the supervisor answered with, or
+// "" when it did not answer.
+func (s *Control) checkSupervisor(ctx context.Context, l doctorLocal) (ipc.DoctorCheck, string) {
 	r := ipc.DoctorCheck{ID: ipc.CheckSupervisor, Group: ipc.GroupServices}
 	up, err := l.running(winsec.SupervisorService)
 	switch {
 	case errors.Is(err, svccheck.ErrNotInstalled):
 		r.State, r.Reason = ipc.DoctorProblem, ipc.ReasonMissing
-		return r
+		return r, ""
 	case err != nil:
 		r.State, r.Reason = ipc.DoctorUnknown, ipc.ReasonUnreadable
-		return r
+		return r, ""
 	case !up:
 		r.State, r.Reason, r.Fix = ipc.DoctorProblem, ipc.ReasonNotRunning, repairFix()
-		return r
+		return r, ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, doctorPing)
 	defer cancel()
 	var st ipc.StatusResult
 	if err := s.c.Call(ctx, ipc.MethodStatus, ipc.None{}, &st); err != nil {
 		r.State, r.Reason, r.Fix = ipc.DoctorProblem, ipc.ReasonNoAnswer, repairFix()
-		return r
+		return r, ""
 	}
 	r.State, r.Reason = ipc.DoctorOK, ipc.ReasonOK
-	return r
+	return r, st.Version
+}
+
+// checkUnfinished reports an update that did not finish (EN-32): setup's
+// journal still in the program folder, .new or .failed program files beside
+// it, or a Settings > Apps entry naming another version than the running
+// supervisor's. Repair finishes or undoes the update, removes the files and
+// writes the entry again. A journal that is still changing is an update
+// that runs now, a Note with no fix; the versions differ while it runs, so
+// they are compared only when there is no journal. running is the
+// supervisor's version, "" when it did not answer.
+func checkUnfinished(l doctorLocal, running string, now time.Time) ipc.DoctorCheck {
+	r := ipc.DoctorCheck{ID: ipc.CheckUnfinished, Group: ipc.GroupUpdates}
+	set := func(state, reason string, fix bool) ipc.DoctorCheck {
+		r.State, r.Reason = state, reason
+		if fix {
+			r.Fix = repairFix()
+		}
+		return r
+	}
+	exe, err := l.exe()
+	if err != nil {
+		// not the installed copy: there is no program folder to look at
+		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
+	}
+	u, err := l.leftovers(filepath.Dir(exe), now)
+	switch {
+	case err != nil:
+		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
+	case u.Journal && !u.Stalled:
+		return set(ipc.DoctorNote, ipc.ReasonUpdating, false)
+	case u.Journal:
+		return set(ipc.DoctorProblem, ipc.ReasonJournal, true)
+	case u.Files > 0:
+		r.Params = map[string]string{"count": strconv.Itoa(u.Files)}
+		return set(ipc.DoctorProblem, ipc.ReasonLeftover, true)
+	}
+	apps, err := l.appsVersion()
+	switch {
+	case errors.Is(err, setup.ErrNoAppsEntry):
+		return set(ipc.DoctorProblem, ipc.ReasonMissing, true)
+	case err != nil:
+		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
+	case running == "":
+		return set(ipc.DoctorUnknown, ipc.ReasonUnavailable, false)
+	}
+	c, err := version.Compare(apps, running)
+	switch {
+	case err != nil || len(apps) > ipc.MaxDoctorParamLen || len(running) > ipc.MaxDoctorParamLen:
+		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
+	case c != 0:
+		r.Params = map[string]string{"installed": apps, "running": running}
+		return set(ipc.DoctorProblem, ipc.ReasonVersion, true)
+	}
+	return set(ipc.DoctorOK, ipc.ReasonOK, false)
 }
 
 func checkIdentity(l doctorLocal) ipc.DoctorCheck {

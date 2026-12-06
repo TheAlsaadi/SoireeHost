@@ -90,16 +90,30 @@ func requireInstalledCopy(l Layout) error {
 // installedVersion reads DisplayVersion from the Apps entry, or "" if there
 // is none (nothing installed, or an install from before Phase 6).
 func installedVersion() string {
+	v, _ := AppsEntryVersion()
+	return v
+}
+
+// ErrNoAppsEntry says there is no Settings > Apps entry, or it has no version.
+var ErrNoAppsEntry = errors.New("there is no Settings > Apps entry")
+
+// AppsEntryVersion reads DisplayVersion from the Settings > Apps entry. Any
+// user may read it; Doctor's unfinished-update check (EN-32) compares it
+// with the running version.
+func AppsEntryVersion() (string, error) {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, UninstallKey, registry.QUERY_VALUE|registry.WOW64_64KEY)
+	if errors.Is(err, registry.ErrNotExist) {
+		return "", ErrNoAppsEntry
+	}
 	if err != nil {
-		return ""
+		return "", err
 	}
 	defer k.Close() //nolint:errcheck // read-only
 	v, _, err := k.GetStringValue("DisplayVersion")
-	if err != nil {
-		return ""
+	if errors.Is(err, registry.ErrNotExist) {
+		return "", ErrNoAppsEntry
 	}
-	return v
+	return v, err
 }
 
 // writeAppsEntry writes the Settings > Apps entry (ADR-0010). The key

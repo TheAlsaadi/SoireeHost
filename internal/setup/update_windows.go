@@ -33,13 +33,6 @@ const (
 	confirmTimeout = 90 * time.Second // its supervisor answering with the new version
 )
 
-// Program-folder names used by an update.
-const (
-	newSuffix    = ".new"
-	prevSuffix   = ".previous"
-	failedSuffix = ".failed"
-)
-
 // ApplyUpdate installs the update the supervisor staged, from the installed
 // program only (S-63, S-64; ADR-0010): it verifies the staged manifest and
 // file again with this binary's own keys, keeps the previous version, lets
@@ -101,7 +94,7 @@ func ApplyUpdate(l Layout) error {
 	if err := step(StepStaged); err != nil {
 		return abort(err)
 	}
-	if err := copyVerified(staged, l.Exe()+newSuffix, m.Artifact); err != nil {
+	if err := copyVerified(staged, l.Exe()+NewSuffix, m.Artifact); err != nil {
 		return abort(fail(CodeUpdateRefused, fmt.Errorf("staging the new program: %w", err)))
 	}
 	if err := step(StepStopped); err != nil {
@@ -338,7 +331,7 @@ func programFiles(l Layout) []string { return []string{l.Cloudflared(), l.Exe()}
 // restore the wrong version.
 func removePrevious(l Layout) error {
 	for _, f := range programFiles(l) {
-		prev := f + prevSuffix
+		prev := f + PreviousSuffix
 		if !exists(prev) {
 			continue
 		}
@@ -380,14 +373,14 @@ func deleteAtRestart(p string) {
 // control panels and this process still run from it.
 func swapIn(l Layout) error {
 	if exists(l.Cloudflared()) {
-		if err := moveProgramFile(l.Cloudflared(), l.Cloudflared()+prevSuffix); err != nil {
+		if err := moveProgramFile(l.Cloudflared(), l.Cloudflared()+PreviousSuffix); err != nil {
 			return err
 		}
 	}
-	if err := moveProgramFile(l.Exe(), l.Exe()+prevSuffix); err != nil {
+	if err := moveProgramFile(l.Exe(), l.Exe()+PreviousSuffix); err != nil {
 		return err
 	}
-	return moveProgramFile(l.Exe()+newSuffix, l.Exe())
+	return moveProgramFile(l.Exe()+NewSuffix, l.Exe())
 }
 
 // errKeptCopyMismatch: the kept binary is not this update's, which trying
@@ -408,7 +401,7 @@ func retryRestore(err error) bool {
 // began (the journal's OldHash). A kept binary with another hash is not this
 // update's, so nothing is moved: the files stay as they are (S-63).
 func restoreFiles(l Layout, oldHash string) error {
-	if prev := l.Exe() + prevSuffix; oldHash != "" && exists(prev) {
+	if prev := l.Exe() + PreviousSuffix; oldHash != "" && exists(prev) {
 		h, err := fileHash(prev)
 		if err != nil {
 			return fmt.Errorf("checking the kept copy: %w", err)
@@ -419,12 +412,12 @@ func restoreFiles(l Layout, oldHash string) error {
 	}
 	var errs []error
 	for _, f := range programFiles(l) {
-		prev := f + prevSuffix
+		prev := f + PreviousSuffix
 		if !exists(prev) {
 			continue
 		}
 		if exists(f) {
-			if err := moveProgram(f, f+failedSuffix); err != nil {
+			if err := moveProgram(f, f+FailedSuffix); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -434,7 +427,7 @@ func restoreFiles(l Layout, oldHash string) error {
 		}
 	}
 	for _, f := range programFiles(l) {
-		failed := f + failedSuffix
+		failed := f + FailedSuffix
 		if !exists(failed) {
 			continue
 		}
@@ -453,7 +446,7 @@ func restoreFiles(l Layout, oldHash string) error {
 			deleteAtRestart(failed)
 		}
 	}
-	_ = os.Remove(l.Exe() + newSuffix)
+	_ = os.Remove(l.Exe() + NewSuffix)
 	return errors.Join(errs...)
 }
 
@@ -687,9 +680,31 @@ func confirmVersion(l Layout, want string, within time.Duration) error {
 	return fmt.Errorf("the supervisor did not answer within %s", within)
 }
 
+// clearUpdateLeftovers removes the .new and .failed program files an update
+// left behind, when no update is under way (EN-32): with no journal nothing
+// uses them, and Doctor reports them with Repair as the fix. As in
+// restoreFiles, a .failed file goes only while its original name holds a
+// program. A file in use is deleted at the next restart. .previous files
+// stay until the next update (S-63).
+func clearUpdateLeftovers(l Layout) {
+	if exists(l.JournalPath()) {
+		return
+	}
+	for _, f := range programFiles(l) {
+		if !exists(f) {
+			continue
+		}
+		for _, p := range []string{f + NewSuffix, f + FailedSuffix} {
+			if exists(p) && os.Remove(p) != nil {
+				deleteAtRestart(p)
+			}
+		}
+	}
+}
+
 // cleanupBeforeSwap removes what an update leaves before the swap.
 func cleanupBeforeSwap(l Layout) {
-	_ = os.Remove(l.Exe() + newSuffix)
+	_ = os.Remove(l.Exe() + NewSuffix)
 	finishUpdate(l)
 }
 
@@ -783,7 +798,7 @@ func recoverUpdate(l Layout, sid string) (recovered, error) {
 	j, jerr := DecodeJournal(b)
 	var action Recovery
 	switch {
-	case jerr != nil && (exists(l.Exe()+prevSuffix) || exists(l.Cloudflared()+prevSuffix)):
+	case jerr != nil && (exists(l.Exe()+PreviousSuffix) || exists(l.Cloudflared()+PreviousSuffix)):
 		// a damaged journal after the swap began: the previous version is
 		// the one known to work
 		action = RecoverRollback

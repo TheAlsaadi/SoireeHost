@@ -199,6 +199,7 @@ export function fakeApi(): Api {
     doctorLocal: async () => [
       { id: "svc.supervisor", group: "services", state: "ok", reason: "ok" },
       { id: "svc.identity", group: "services", state: "ok", reason: "ok" },
+      { id: "upd.unfinished", group: "updates", state: "problem", reason: "leftover", params: { count: "2" }, fix: { id: "repair" } },
     ],
     doctorRun: async () => ({
       started: new Date().toISOString(),

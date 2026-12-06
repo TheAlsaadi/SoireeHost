@@ -34,7 +34,7 @@ type Layout struct {
 }
 
 // Exe is the installed binary.
-func (l Layout) Exe() string { return filepath.Join(l.ProgramDir, "soireehost.exe") }
+func (l Layout) Exe() string { return filepath.Join(l.ProgramDir, ExeName) }
 
 // DefaultLayout reads the folders from Windows.
 func DefaultLayout() (Layout, error) {
@@ -171,6 +171,9 @@ func Repair(l Layout) error {
 		// is one version whichever step failed (SF-1)
 		restore()
 		return err
+	}
+	if !child {
+		clearUpdateLeftovers(l)
 	}
 	return startSupervisor()
 }
