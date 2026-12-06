@@ -1,10 +1,13 @@
 package supervisor
 
 import (
+	"encoding/json"
+	"io"
 	"os"
 	"time"
 
 	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
+	"github.com/TheAlsaadi/SoireeHost/internal/version"
 )
 
 // UpdateJournalName is apply-update's journal in the program folder
@@ -39,4 +42,42 @@ func (s *Supervisor) updateInterrupted() bool {
 	}
 	fi, err := os.Lstat(s.opts.UpdateJournal)
 	return err == nil && time.Since(fi.ModTime()) > updateStalled
+}
+
+// firstAnchoredVersion is the first release whose supervisor keeps the
+// audit anchor (SE-13). 1.0.0-rc.1 and every earlier build append to the
+// audit log without moving it.
+const firstAnchoredVersion = "1.0.0"
+
+// maxJournalRead bounds the journal read here; setup's own limit is 4 KB.
+const maxJournalRead = 4 << 10
+
+// olderVersionUpdate returns the version that an update under way is
+// replacing, when that version predates the audit anchor, and "" otherwise
+// (no journal, an unreadable one, an invalid version, or one that keeps the
+// anchor). Such a version may have run on this log after the anchor was
+// saved, put back by a rollback, and its entries are then not tampering
+// (post-Stage 3 review finding PR3-3). The journal is setup's, in the
+// program folder, which the supervisor's account can read but not write, so
+// a compromised supervisor cannot claim an older version to hide entries it
+// added (ADR-0006, Audit anchor).
+func olderVersionUpdate(journal string) string {
+	if journal == "" {
+		return ""
+	}
+	f, err := os.Open(journal) // #nosec G304 -- setup's journal beside soireehost.exe
+	if err != nil {
+		return ""
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	var j struct {
+		From string `json:"from"`
+	}
+	if err := json.NewDecoder(io.LimitReader(f, maxJournalRead)).Decode(&j); err != nil {
+		return ""
+	}
+	if c, err := version.Compare(j.From, firstAnchoredVersion); err != nil || c >= 0 {
+		return ""
+	}
+	return j.From
 }

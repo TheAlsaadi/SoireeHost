@@ -153,7 +153,7 @@ type Supervisor struct {
 		revision uint64
 		times    int
 	}
-	tunnelMu sync.Mutex // serialises tunnel plans and secret.set (GO-6); taken after changeMu
+	tunnelMu sync.Mutex // serialises tunnel plans, secret.set and secret.remove (GO-6); taken after changeMu
 	web      *workerMgr
 	tunnel   *workerMgr
 
@@ -198,7 +198,13 @@ func New(opts Options) (*Supervisor, error) {
 	}
 	// a broken chain is reported through auditRep, not fatal: refusing to
 	// start would let anyone who can damage the file stop the service (SE-13)
-	al, rep, err := audit.Open(filepath.Join(opts.Paths.Audit(), "audit.log"), secretAnchor{sec})
+	var aopts []audit.Option
+	if v := olderVersionUpdate(opts.UpdateJournal); v != "" {
+		// an update from a version without the anchor is under way, and a
+		// rollback may have run that version on this log (PR3-3)
+		aopts = append(aopts, audit.AfterOlderVersion(v))
+	}
+	al, rep, err := audit.Open(filepath.Join(opts.Paths.Audit(), "audit.log"), secretAnchor{sec}, aopts...)
 	if err != nil && !errors.Is(err, audit.ErrBroken) {
 		return nil, err
 	}

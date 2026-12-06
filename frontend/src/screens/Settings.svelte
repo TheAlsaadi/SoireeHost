@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from "../components/Dialog.svelte";
   import Icon from "../components/Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import VisibleText from "../components/VisibleText.svelte";
@@ -10,9 +11,13 @@
   import { licences } from "../lib/licences";
   import { versionLabel } from "../lib/version";
 
+  // Set while Settings was opened from first run (EN-4): a way back to it.
+  let { onreturn }: { onreturn?: () => void } = $props();
+
   let secret = $state<ipc.SecretStatus | undefined>();
   let signIn = $state(false);
   let busy = $state(false);
+  let removing = $state(false);
   let tokenInput: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -42,6 +47,29 @@
       toastError(e, t("error.generic"));
     } finally {
       if (tokenInput) tokenInput.value = "";
+      busy = false;
+    }
+  }
+
+  // EN-28: the token is deleted only after the user confirms in the dialog;
+  // the supervisor records it in the change history and stops the token
+  // tunnel. Quick shares are not touched.
+  async function removeToken() {
+    removing = false;
+    busy = true;
+    try {
+      const res = await api().removeTunnelToken();
+      secret = res.secrets.find((s) => s.name === "tunnel_token");
+      toastDone(t("settings.tokenRemoved"));
+      await refreshStatus();
+    } catch (e) {
+      toastError(e, t("error.generic"));
+      // another window may have removed it already: show what is stored now
+      await api()
+        .secretStatus()
+        .then((r) => (secret = r.secrets.find((s) => s.name === "tunnel_token")))
+        .catch(() => {});
+    } finally {
       busy = false;
     }
   }
@@ -119,6 +147,14 @@
   <div class="screen-head">
     <h1>{t("settings.title")}</h1>
   </div>
+  {#if onreturn}
+    <div class="panel return-panel">
+      <p class="check-what" id="s-return-help">{t("first.backToSetupHelp")}</p>
+      <div class="actions">
+        <button class="button button-primary" type="button" aria-describedby="s-return-help" onclick={onreturn}>{t("first.backToSetup")}</button>
+      </div>
+    </div>
+  {/if}
   <div class="checklist-scroll">
     <section class="group" aria-labelledby="s-tunnel">
       <h2 id="s-tunnel">{t("settings.tunnel")}</h2>
@@ -136,6 +172,9 @@
             bind:this={tokenInput}
           />
           <button class="button button-primary" type="submit" disabled={busy}><Icon name="key" />{secret?.set ? t("settings.replaceToken") : t("settings.saveToken")}</button>
+          {#if secret?.set}
+            <button class="button" type="button" disabled={busy} onclick={() => (removing = true)}><Icon name="delete" />{t("settings.removeToken")}</button>
+          {/if}
         </form>
         <div class="actions">
           <button class="button button-subtle" type="button" onclick={() => api().openKnownLink("tunnel-token-help")}><Icon name="open" />{t("settings.tokenHelp")}</button>
@@ -235,3 +274,13 @@
     </section>
   </div>
 </main>
+
+<Dialog open={removing} title={t("settings.removeTokenTitle")} onclose={() => (removing = false)}>
+  <p>{t("settings.removeTokenBody")}</p>
+  <p class="check-what">{t("settings.removeTokenNote")}</p>
+  {#snippet actions()}
+    <button class="button" type="button" onclick={removeToken}>{t("settings.removeToken")}</button>
+    <!-- svelte-ignore a11y_autofocus -->
+    <button class="button button-primary" type="button" autofocus onclick={() => (removing = false)}>{t("settings.removeTokenKeep")}</button>
+  {/snippet}
+</Dialog>

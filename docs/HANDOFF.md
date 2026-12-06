@@ -1,246 +1,55 @@
 # Hand-over
 
-Rewritten 28 Nov 2026. The Claude subscription that built SoiréeHost so far ends around 1 Dec 2026, and another Claude account continues. Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep this file current until 1.0.0 is released, then delete it.
-
-**The split (owner, 28 Nov 2026):** the old account does everything that does not need the soak result. The new account does the rest, in the order below: soak result, records, `v1.0.0-rc.1`, the held pull requests, sign-off, `v1.0.0`.
-
-**Usage hand-over:** the old account stops at about 90% of its weekly limit, or on 30 Nov at the latest (48% used on 28 Nov at about 15:00 UTC; the week resets 3 Dec 06:00 UTC, after the plan ends).
-
-## 1. Current state (28 Nov 2026)
-
-- Phases 0 to 6 are done. Phase 7: stages 1 to 3 done, fuzzing in stage 4 passed, **the 72-hour soak is running**, and stage 5 (`v1.0.0-rc.1`) is prepared. Nothing is tagged or released. `docs/HISTORY.md` has the record.
-- **Merged:** everything up to pull request 43, including SE-03 (35), the five GOE test gaps (38), the rc.1 notes (37) and the test fix 42.
-- **Held until `v1.0.0-rc.1` is tagged.** All are drafts without auto-merge. Do not merge any of them before the tag:
-
-  | Pull request | Branch | Content |
-  | --- | --- | --- |
-  | [45](https://github.com/TheAlsaadi/SoireeHost/pull/45) | `after-rc1-integration` | **40, 39, 41 and 44 merged together. Merge this one** (section 4). |
-  | 40 | `claude/winsec-medium-fixes-323c28` | SE-02, SE-04, SE-06, SE-08, SE-09 |
-  | 39 | `claude/audit-medium-fixes-e66f53` | SE-13, SE-15 |
-  | 41 | `claude/update-restart-race` | UPD-1 |
-  | 44 | `claude/after-rc1-low-findings` | the Low findings and CR-4 to CR-7 |
-
-- **CI:** the fuzz run 46010926821 on `03f57bb` passed (23 targets, 47 jobs, no crash). The last CI result of pull request 45: `gh pr checks 45`.
-- **Combining the four:** two places needed code changes, listed in pull request 45 and in the `docs/HISTORY.md` on its branch (`winsec.applyDescriptor` and `setup` `rollback`).
-
-## 2. The soak
-
-- **Where:** the VirtualBox VM "SoireeHost-check" on the owner's PC, started from its "clean" snapshot. It runs without Claude.
-- **Candidate:** Release dry run 46011058681 on `03f57bb` (`0.0.0-dryrun.24`). Kit: `C:\Users\moham\SoireeHost-soak-kit` (`soireehost.exe` SHA-256 `aeb0f84c2c2e16a7066585613190fb68ae8dc6fdadd7fe16e6a3d48d212dea91`, `e2e.test.exe` SHA-256 `c29c2868ecf1430a762ffc1a61fc44992dcb4714f551d1a7a7deed0c0f1b9bfd`, `SHA256SUMS`, `SOAK-INSTRUCTIONS.md`).
-- **Times:** started 28 Nov 2026 00:29:44 UTC (03:29:44 local, +03:00), writing to `C:\soak` in the VM. **Ends about 1 Dec 2026 00:30 UTC** (03:30 local).
-- **While it runs:** keep the PC light (no local builds or full test runs; CI does that), do not sleep it, power off the VM or click in the VM's admin PowerShell window. Earlier trials: one failed at 98.65% (VM stalls on Hyper-V), then a 2-hour trial passed at 99.574%.
-
-### Collect the results (before powering off the VM)
-
-Follow section E of `SOAK-INSTRUCTIONS.md`. The owner brings `output.txt`, `probes.csv`, `samples.csv`, `faults.csv` and `events.txt` from `C:\soak` to a folder under `C:\Users\moham\SoireeHost-soak-results` (the section uses `run`), through a temporary writable VirtualBox share that is removed afterwards, plus notes on any interruption. `trial` and `trial2` there are the earlier trials.
-
-### Judge it
-
-- **Pass** only if `output.txt` ends in `--- PASS: TestSoak` and `PASS`, and the run lasted the full 72 hours (about 259,200 s).
-- The test (`internal/e2e/soak_test.go`) fails on availability under 99% outside the 10-minute window after each fault, a fault the site does not recover from, or memory or handle growth within one process's life.
-- A partial run is not a pass.
-
-### If it fails
-
-- Read `faults.csv` (when each fault happened), `probes.csv` (status and error of each probe), `samples.csv` (private bytes and handles per process) and `events.txt` (the services' event log).
-- **Caused by something outside the test** (host slept, VM restarted, network down): ask the owner to run it again.
-- **Caused by SoiréeHost:** reproduce on a CI runner (never install the services on the owner's PC), fix on a branch with a test, and ask the owner how to proceed. A program change means a new candidate (Release dry run from `main`), a new `e2e.test.exe` from the same commit, and a new soak. Decide then which held fixes go into it.
-- Possible harness weakness: the first probe, made before quick share has a link, counts against the 99%.
-
-### Afterwards: restore the owner's PC (owner's step, needs administrator rights)
-
-Memory integrity, virtualization-based security and hypervisor launch were turned off for the soak; Docker and WSL do not work until they are back. After the files are collected:
-
-1. If BitLocker is on: `manage-bde -protectors -disable C: -RebootCount 1`.
-2. In Terminal (Admin):
-
-   ```powershell
-   reg add "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard" /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 1 /f
-   reg add "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\WindowsHello" /v Enabled /t REG_DWORD /d 1 /f
-   reg add "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Enabled /t REG_DWORD /d 1 /f
-   bcdedit /set hypervisorlaunchtype auto
-   ```
-
-3. Restart. `(Get-CimInstance Win32_ComputerSystem).HypervisorPresent` is True and Memory integrity is on.
-4. Resume Windows Update (paused on the host until 2 Dec, in the VM until 4 Dec), set the sleep timeout back if it was changed, and restore the VM snapshot "clean".
-
-### Record Stage 4
-
-One small pull request: the soak result (dates, availability, peak memory per role, candidate hashes) in the Phase 7 section of `docs/HISTORY.md`; the rows of `docs/SECURITY_CHECKLIST.md` whose evidence includes a fuzz target, naming run 46010926821; the Status section of `CLAUDE.md`; this file. Pull request 45 also edits `docs/HISTORY.md`, so expect to keep both sides when it is merged.
-
-## 3. Tag `v1.0.0-rc.1`
-
-**Needs: a passed soak and the owner's go-ahead.** The standing go-ahead does not cover a release, and only the owner may create `v*` tags.
-
-### Which commit: the tip of `main` (owner, 28 Nov 2026)
-
-Owner decision, 28 Nov 2026 ("Tag main's tip"): **`v1.0.0-rc.1` is tagged on the tip of `main` at tag time, not on the soaked `03f57bb`,** so it ships with SE-03 fixed. This replaces the earlier wording "ship rc.1 exactly as soaked" for the choice of commit. The condition: the only program change since `03f57bb` is the SE-03 move, the removal of the uncalled `SetFolderSDDL`.
-
-**Do not merge pull request 45, or any of 39, 40, 41, 44, before the tag.**
-
-Run this before tagging:
-
-```powershell
-git fetch origin
-```
-
-```powershell
-git diff --stat 03f57bb origin/main -- ':!docs' ':!*_test.go' ':!.github'
-```
-
-The only program code it may show is the SE-03 move: `internal/winsec/acl_windows.go` (`SetFolderSDDL` removed, nothing added) and the test-only package `internal/winsec/winsectest/`. The command also lists four files that are not part of the program. At `b741d0b` (28 Nov 2026) the whole list was these 7 files:
-
-| File | What it is |
-| --- | --- |
-| `internal/winsec/acl_windows.go` | SE-03: removal only |
-| `internal/winsec/winsectest/fixture_windows.go` | SE-03: test-only package |
-| `internal/testutil/leak.go` | test helper, imported only by tests |
-| `build/check-coverage.ps1` | run by CI only |
-| `CLAUDE.md` | notes for Claude sessions |
-| `.claude/skills/soireehost-conventions/SKILL.md` | notes for Claude sessions |
-| `.claude/skills/soireehost-conventions/references/windows-security.md` | notes for Claude sessions |
-
-**If any other file appears, or one of these has changed again, stop and ask the owner.** To see the program change itself:
-
-```powershell
-git diff 03f57bb origin/main -- internal/winsec/acl_windows.go
-```
-
-### Checklist items left (`docs/RELEASE_CHECKLIST.md`)
-
-1. Tick the first "Before tagging" item: CI and CodeQL green on the commit being tagged.
-2. Look again at the Dependabot, code-scanning and secret-scanning pages on the day.
-3. Run the commit check above. "No high-severity finding is open" holds on the tip of `main`, which has the SE-03 fix.
-4. All of "Before publishing the draft" (the update item starts with the second release) and "Publish". Decide the rollback triggers before publishing.
-5. "After publishing": the first two items cannot hold for a candidate, because `releases/latest` skips pre-releases. An rc.1 install's update check reports "Could not reach GitHub" until 1.0.0, as the release notes say. Record the release in `docs/HISTORY.md`.
-
-### Commands
-
-One PowerShell window, in an up-to-date checkout of `main` (stay on `main`, so the release notes are the current file). `gh` is at `C:\Program Files\GitHub CLI\gh.exe`, signed in as the owner.
-
-```powershell
-git switch main
-```
-
-```powershell
-git pull --ff-only
-```
-
-Take the tip of `main`, after the commit check above:
-
-```powershell
-$sha = git rev-parse origin/main
-```
-
-```powershell
-gh run list --workflow ci.yml --commit $sha
-```
-
-Only after the soak has passed and the owner says so. Never move or reuse a tag: if the tag run fails after the push, fix the cause and release `rc.2`.
-
-```powershell
-git tag -a v1.0.0-rc.1 $sha -m "v1.0.0-rc.1"
-```
-
-```powershell
-git push origin v1.0.0-rc.1
-```
-
-```powershell
-$run = gh run list --workflow release.yml --branch v1.0.0-rc.1 --limit 1 --json databaseId --jq '.[0].databaseId'
-```
-
-The owner approves the `manifest` job ("Review deployments", environment `release`):
-
-```powershell
-gh run view $run --web
-```
-
-```powershell
-gh run watch $run --exit-status
-```
-
-The run creates a draft pre-release. Put the release notes on it:
-
-```powershell
-gh release edit v1.0.0-rc.1 --notes-file docs/release-notes/v1.0.0-rc.1.md
-```
-
-Download the draft into a new folder and check it. Every hash line must end in `True`:
-
-```powershell
-$d = "$env:USERPROFILE\Downloads\soireehost-rc1"
-```
-
-```powershell
-gh release download v1.0.0-rc.1 --dir $d
-```
-
-```powershell
-Get-Content "$d\SHA256SUMS" | ForEach-Object { $h, $n = $_ -split '\s+', 2; "$n $((Get-FileHash (Join-Path $d $n)).Hash -eq $h)" }
-```
-
-```powershell
-gh attestation verify "$d\soireehost.exe" --repo TheAlsaadi/SoireeHost
-```
-
-Then, in the VM restored to "clean": install the draft's `soireehost.exe` and check the checklist's install and uninstall items. When they pass and the owner says so:
-
-```powershell
-gh release edit v1.0.0-rc.1 --draft=false --prerelease
-```
-
-```powershell
-gh release view v1.0.0-rc.1 --json isDraft,isPrerelease,url
-```
-
-## 4. After the tag
-
-1. **Preferred route: merge pull request 45** with a merge commit (not squash), which also marks 39, 40, 41 and 44 as merged if their branches have not changed. If one has, merge that branch into `after-rc1-integration` first. If `main` has moved (the records pull request), merge `main` into the branch, keeping both sides in `docs/HISTORY.md`.
-
-   ```powershell
-   gh pr ready 45
-   ```
-
-   ```powershell
-   gh pr checks 45 --watch
-   ```
-
-   ```powershell
-   gh pr merge 45 --auto --merge
-   ```
-
-   **Fallback only, if 45 cannot be used:** merge the four drafts one at a time, in the order 40, 39, 41, 44, resolving each conflict with `main` on its branch. The drafts do not hold the two code changes pull request 45 describes: make them when merging 44 (`winsec.applyDescriptor` conflicts; the `setup` `rollback` change merges without a conflict, so it is easy to miss). Copy them from `after-rc1-integration`. The fix for the S-41 audit-entry test race is already on 39.
-2. Run the long fuzz workflow (`fuzz-long.yml`) from `main`: the merged fixes change code that fuzz targets read.
-3. Ask the owner (record each answer in `docs/HISTORY.md`):
-   - accept the *Audit anchor* section of ADR-0006 (Proposed; the DPAPI secrets store is implemented, alternatives are listed there);
-   - confirm the Low findings pull request 44 accepts without a fix: SE7-4, SE7-5, S12V-1, S12V-4.
-4. Settle the remaining Phase 7 items:
-   - S-03, S-04, S-06, S-21, S-64 and S-73 read "Partial" in `docs/SECURITY_CHECKLIST.md`. S-73 needs the tag run; S-64 needs the update from rc.1 to 1.0.0.
-   - Coverage below the 85% target (GOE-5): `internal/ipc` 80.1% (floor 80), `internal/secrets` 83.3% (floor 83) in `build/check-coverage.ps1`.
-   - `docs/USER_GUIDE.md`: check the "cannot be rewritten" claim about the change history against SE-13, and note that its download link leads only to full releases.
-   - Not covered by a unit test (needs installed services): the stop check of install and repair, and the whole setup rollback.
-5. **The owner's sign-off on Phase 7**, recorded in `docs/HISTORY.md` and the Phase 7 checkboxes in `docs/PLAN.md`. Phase 7 is done only when every S-requirement links to a passing test or a recorded manual check, no high finding is open, and the owner signs off.
-6. **`v1.0.0`**, once the candidate has run without problems (owner, 21 Nov 2026). Clear the ticks in `docs/RELEASE_CHECKLIST.md` and go through it again, with new release notes. The VM check now includes the update from rc.1: found, installed with one prompt, settings kept (S-64). Note that rc.1 contains UPD-1, so that one update can be rolled back for nothing; installing again works.
-7. After 1.0: the order in `docs/PLAN.md` (Phase 7, "After 1.0"). Each item gets a decision record and the owner's decisions before any code. Doctor accepted (`docs/adr/0012-doctor.md`, owner decisions of 28 Nov 2026). **Doctor built in draft pull request 56; merge after #45 and after 1.0.0.** Its base is `after-rc1-integration`: once 45 is merged, change 56's base to `main`, run its CI, and get the owner's approval of the screen. `code-review` (high) and `security-review` are done (29 Nov 2026): the four code-review findings are fixed on the branch, and the security review found nothing at Medium or above. The screenshots of the static screen in fake mode, light and dark, went to the owner on 29 Nov 2026 and are in `SoireeHost-review-artifacts/doctor` (beside the repository). **The owner approved the screen on 29 Nov 2026** ("Approve the screen"). Doctor is ready to merge after #45 and after 1.0.0; the installed-system tests (tag `e2e`) run on CI, in the isolation job, not on the owner's PC (ADR-0012, "Build-time notes"). MCP server accepted; build after Doctor, after 1.0.0 (`docs/adr/0011-mcp-server.md`).
-
-## 5. Owner decisions on record
+Status for fresh sessions after the first release, 6 Dec 2026 (the soak, rc.1, 1.0.0 and 1.0.1 are over; their record is in `docs/HISTORY.md`). Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep it short and current; delete it when it stops earning its place.
+
+## 1. Current state (6 Dec 2026)
+
+- Phases 0 to 7 are done. **`v1.0.0`** (5 Dec 2026) and **`v1.0.1`** (published 6 Dec 2026, 2026-12-05T23:46:02Z) are released: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.1. Tag `v1.0.1` on `f9c3fda`, release run 47582233368. `releases/latest` names 1.0.1.
+- **S-64 is Pass** (6 Dec 2026): the owner's in-app update from 1.0.0 to 1.0.1 kept the site, token and settings (`docs/SECURITY_CHECKLIST.md`, `docs/HISTORY.md`, 1.0.1).
+- **1.0.2 is prepared** (6 Dec 2026): full-logo icons everywhere (pull request 88), EN-34 and EN-35 (89), EN-28 Remove token (90). Notes: `docs/release-notes/v1.0.2.md`; checklist and pre-tag checks: `docs/RELEASE_CHECKLIST.md`, `docs/HISTORY.md` ("1.0.2"). **Next:** the owner tags `v1.0.2` on the merge commit of the preparation pull request (after its CI is green), approves the `release` environment, publishes the draft, then runs the in-app update from 1.0.1 to 1.0.2 on their PC (Remove token visible only with a token saved; the panel reopens on 1.0.2) and the EN-34 check.
+- **Open:**
+  - EN-32 (Doctor reports an unfinished update) moved to the Doctor release; the rest of the backlog;
+  - the quick share time in the VM was 7m22s on battery (38 s in CI); look again on a plugged-in PC if the VM allows (VirtualBox stalls with Memory integrity on).
+- **Held, now allowed after 1.0.0** (section 2): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
+- The VM "SoireeHost-check" is restored to its "clean" snapshot and powered off. Evidence of the VM checks is on the owner's PC under `C:\Users\moham\SoireeHost-review-artifacts` (`rc1-vm`, `v1-vm`).
+
+## 2. After 1.0.0
+
+ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as designs. Build them in this order (`docs/PLAN.md`, Phase 7, "After 1.0"); each ships as an ordinary signed update:
+
+| Order | Item | ADR | State |
+| --- | --- | --- | --- |
+| 1 | Doctor | 0012 | Built, in draft pull request 56 |
+| 2 | MCP server | 0011 | Built, in draft pull request 58 |
+| 3 | Tailscale Funnel | 0013 | **The next build**; see the upstream issue below |
+| 4 | Notifications | 0014 | Design; toast spike passed 29 Nov 2026 (`build/spikes/toast/`); amendment to section 6 (shortcut and in-process click handler) accepted by the owner |
+| 5 | Password-protected sites | 0015 | Design |
+| 6 | Scheduled backups | 0016 | Design |
+| 7 | App runner | 0017 | Design |
+
+- **Doctor (56):** `code-review` at `high` and a security review done, CI green, and the screen approved by the owner on 29 Nov 2026 (the pull request's text, written before the approval, still lists it as awaiting). Left, from its description: installed-system tests (tag `e2e`) with the no-outbound capture, and the owner's VM check.
+- **MCP server (58):** all seven slices built (stdio role, fourth pipe with allow-list, summary-only read tools, audited reduce tools, approval requests in the panel, the off-by-default switch, docs), `differential-review` done, CI green including isolation (run 46225014815). Left, from its description: the VM check that setup turns MCP off, and a test with a real AI app against an installed copy.
+- **Merge order:** 56, then 58. `v1.0.0` is released, so they may go in once each is based on `main`, up to date and green. Do not merge them before the 1.0.1 fixes unless the owner says so.
+- **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. Existing issue [#4597](https://github.com/tailscale/tailscale/issues/4597) covers it, so the draft is a comment for it: `docs/upstream/tailscale-cert-key-storage.md`. Tailscale issue drafted; the owner posts it. It is a public post: get the owner's go-ahead first.
+
+General enhancement backlog: [docs/BACKLOG.md](BACKLOG.md), after 1.0.0.
+
+## 3. Owner decisions on record
 
 All decisions are in `docs/HISTORY.md`. The ones that bind the steps above:
 
 - 21 Nov 2026: soak in the VM, long fuzz in CI, private vulnerability reports, `1.0.0-rc.1` as a pre-release, no paid audit, S-17 (Cloudflare Access) out of scope for 1.0.
-- 28 Nov 2026: `v1.0.0-rc.1` is tagged on the tip of `main` at tag time, so it has the SE-03 fix, provided that is the only program change since the soaked `03f57bb` (section 3).
+- 28 Nov 2026: `v1.0.0-rc.1` is tagged on the tip of `main` at tag time, so it has the SE-03 fix, provided that is the only program change since the soaked `03f57bb` (`docs/HISTORY.md`).
 - 28 Nov 2026: rc.1 takes no other fix; SE-02, SE-04, SE-06, SE-08, SE-09, SE-13, SE-15, UPD-1 and the Low findings are fixed after the tag, before 1.0.0. The seven Medium findings and UPD-1 are known issues in the rc.1 notes.
 
-## 6. How to work here
+## 4. How to work here
 
 - **Standing go-ahead (owner, 20 Nov 2026):** merge on green, change repository settings and run workflows without asking. Hand back credentials, administrator steps on the owner's PC, releases and other irreversible or serious matters.
 - **Ask before any administrator step on the owner's PC**, and never install the services there. Use CI runners or the VM.
 - **Before every commit:** `gitleaks dir --redact . >/dev/null 2>&1 && git commit …` (chained with `&&`, never piped). CI scans the full history. Use `set -o pipefail` with pipes.
 - **No AI attribution** in commits, pull requests or release notes. Nothing paid.
 - `main` requires 8 checks and auto-merge is on, so `gh pr merge --auto --merge` waits for green CI. Before pushing to an open pull request, check it is not already merged.
-- **Keep the PC light while the soak runs.**
-- **Usage:** keep the context small, start a fresh session per stage, run at most 4 agents at once. Choose each new session's model for its task: Haiku for mechanical or read-only work, Sonnet for well-scoped changes with tests, Opus for design, security, fuzz triage and release decisions; say why.
+- **How the old account worked:** one orchestrator session started fresh sessions with narrow briefs, at most 4 at once, and checked usage between batches. Each session's model fit its task: Haiku for mechanical or read-only work, Sonnet for well-scoped changes with tests, Opus for security, design, fuzz triage and release decisions. Keep each context small.
 - **VM notes:** VirtualBox normally runs on Hyper-V on this PC: snapshot with the VM powered off; a restart in the VM can hang on a black screen, and a reset recovers it.
 - The Workflow tool was not available; the fp-check skill's stop hook looped after use.
 - Release prerequisites exist: update-signing key `229bc25eefe83c4a` (two offline backups with the owner), the `release` environment and its secret, the tag ruleset.

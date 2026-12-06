@@ -69,6 +69,9 @@ jobs:
     timeout-minutes: 330
     strategy:
       fail-fast: false
+      # 26 targets run in two waves either way; 13 at a time leaves 7 of the
+      # free plan's 20 concurrent jobs for pull request CI.
+      max-parallel: 13
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     env:
       GOCACHE: ${{ github.workspace }}\..\gocache
@@ -127,6 +130,9 @@ jobs:
       actions: read # gh run download of the first half's corpus
     strategy:
       fail-fast: false
+      # 26 targets run in two waves either way; 13 at a time leaves 7 of the
+      # free plan's 20 concurrent jobs for pull request CI.
+      max-parallel: 13
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     env:
       GOCACHE: ${{ github.workspace }}\..\gocache

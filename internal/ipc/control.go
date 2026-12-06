@@ -26,6 +26,7 @@ const (
 	MethodSiteSetEnabled = "site.set_enabled"
 	MethodSecretSet      = "secret.set"
 	MethodSecretStatus   = "secret.status"
+	MethodSecretRemove   = "secret.remove" // EN-28, release 1.0.2
 	MethodAuditList      = "audit.list"
 	// Phase 3 (ADR-0007)
 	MethodQuickShareStart = "quickshare.start"
@@ -283,6 +284,13 @@ type SecretSetParams struct {
 	Confirmation string `json:"confirmation,omitempty"`
 }
 
+// SecretRemoveParams names the secret to delete. Only the tunnel token can
+// be removed through the control API; the supervisor refuses every other
+// name (EN-28).
+type SecretRemoveParams struct {
+	Name string `json:"name"`
+}
+
 // SecretStatusResult lists which secrets are set and when, never their values.
 type SecretStatusResult struct {
 	Secrets  []SecretStatus `json:"secrets"`
@@ -376,6 +384,7 @@ var paramTypes = map[string]func() any{
 	MethodSiteSetEnabled:  func() any { return &SiteEnabledParams{} },
 	MethodSecretSet:       func() any { return &SecretSetParams{} },
 	MethodSecretStatus:    func() any { return &None{} },
+	MethodSecretRemove:    func() any { return &SecretRemoveParams{} },
 	MethodAuditList:       func() any { return &AuditListParams{} },
 	MethodQuickShareStart: func() any { return &QuickShareParams{} },
 	MethodQuickShareStop:  func() any { return &QuickShareParams{} },

@@ -81,6 +81,8 @@ Plant canary tokens as the tunnel token and in site config, run the app through 
 
 72 hours serving a static site and a proxied app under steady load, with tunnel drops and service restarts injected every few hours. Pass: no crash, memory and handle counts flat after warm-up, every request served or cleanly failed.
 
+Last run: passed, ended 1 Dec 2026, on `03f57bb`, with one static site through quick share (`TestSoak`; figures in `docs/HISTORY.md`).
+
 ## Phase 3 plan (tunnel, ADR-0007)
 
 | Area | Type | What |
@@ -95,7 +97,7 @@ Plant canary tokens as the tunnel token and in site config, run the app through 
 | Setup (S-02) | Unit, then e2e | netsh command lines block inbound only; rules present after install, none allowing inbound, gone after uninstall |
 | Installed system (CI only) | e2e | Real cloudflared: quick share fetched over the internet, socket table and port scan, canary token in process list and logs, tampered binary refused and recovered, firewall rules (`internal/e2e/tunnel_test.go`) |
 | Phone over mobile data | Manual, owner | A hand-started CI run (`phone_minutes` input) prints a quick share link as a notice and keeps it up; the owner opens it on a phone |
-| Tunnel token with a real hostname | Manual | Not yet verified: the owner has no domain (owner decision, 14 Nov 2026); the release notes say so |
+| Tunnel token with a real hostname | Manual | Passed 5 Dec 2026 (owner, `v1.0.0-rc.1`, a domain the owner registered): site over HTTPS from a phone, unlisted hostname 404, online with its address, stopped after Stop serving, only loopback listeners |
 
 ## Phase 4 plan (protection, ADR-0008)
 
@@ -118,7 +120,8 @@ Every Go command needs the `no_fs_access` tag; CI sets it in `GOFLAGS`.
 | Update check and staging (S-42, S-63) | Integration, local TLS server | Verified download only; redirects only to the three GitHub hosts over HTTPS; an older manifest never replaces a newer one; a failed check keeps a staged update; restore after restart (`supervisor` `TestUpdateStagesVerifiedFile`, `TestUpdateRefusesForgedManifest`, `TestUpdateRefusesBadDownload`, `TestUpdateRefusesOlderVersions`, `TestUpdateStagedSurvivesFailedCheck`, `TestUpdateStaysOnGitHub`, `TestUpdateRestore`, `TestUpdateSetCheckNeedsConfirmation`) |
 | Setup decisions (ADR-0010) | Unit, fuzz | Arguments, exit codes, install decision, Apps entry, journal and recovery, rollback result, S-61 rule, event log entries (`setup` `TestParseArgs`, `TestExitCodes`, `TestDecideInstall`, `TestAppsEntry`, `TestDecide`, `TestRollbackResult`, `TestSignatureAllows`, `TestEventFor`, `FuzzDecodeJournal`) |
 | Elevated file handling | Unit | Upgrade over a running program, self-removal while running, settings snapshot and restore through handles that never follow links (`setup` `TestReplaceProgramWhileRunning`, `TestRemoveProgramFolderWhileRunning`, `TestStoreSnapshotAndRestore`, `TestStoreRestoreRefusesJunction`; `winsec` `TestDirNeverFollowsLinks`, `TestFileSignature`) |
-| Control panel setup windows | Unit | Window mode, closed action set, relaunch after an update (`gui` `TestSetupState`, `TestSetupActions`, `TestSetupRun`, `TestWaitForPredecessor`; `frontend/src/screens/SetupWindow.test.ts`) |
+| Control panel setup windows | Unit | Window mode, closed action set, relaunch after an update (`gui` `TestSetupState`, `TestSetupActions`, `TestSetupRun`, `TestWaitForPredecessor`, `TestRelaunchStopsOldPanelFirst`, `TestStopWindowOwner`, `TestPanelWindowNames`, `TestImageIsSoireeHost`; `frontend/src/screens/SetupWindow.test.ts`) |
+| Upgrade over an open control panel (EN-34) | Manual | The installed-system job has no signed-in desktop and no WebView2, so it cannot show a panel. On a PC or VM with the previous version installed and its panel open in the tray, open the new copy, choose Upgrade, and check that the open panel closes and the new one opens showing the new version. Listed in `docs/RELEASE_CHECKLIST.md` for 1.0.2 |
 | Installed system (CI isolation) | E2E | Timed first site under 5 minutes; Apps entry; event log; updates good, tampered, wrong key, truncated, equal, older, failing to start, killed at the swap; signed updates; S-42 traffic capture; uninstall from the installed program with self-removal (`e2e` `TestFirstSiteWithinFiveMinutes`, `TestAppsEntry`, `TestSetupEventLog`, `TestSetupRefusesOtherCopiesAndArguments`, `TestApplyUpdate`, `TestSignedUpdates`, `TestOutboundTraffic`) |
 | Release and watcher tools | Unit, workflow | Manifest signing refuses test-key builds; key generation refuses paths in the repository; SBOM; watcher hash agreement (`signmanifest` `TestSignVerifies`, `TestSignRefuses`; `updatekey` `TestGenAndCheck`, `TestGenRefusesInsideRepository`; `sbom` `TestSBOMOfTestBinary`; `upstream` `TestNotesHashAndAgree`, `TestEditsOnRepositoryFiles`); release dry run on every pull request that touches the release path |
 | Owner's VM check | Manual | Windows 11 evaluation in VirtualBox: install, Windows prompts, Apps entry, Resource Monitor capture, uninstall. Done 20 Nov 2026 (pull request 25): all pass; the update by clicking needs a previous signed release and is on `docs/RELEASE_CHECKLIST.md` |

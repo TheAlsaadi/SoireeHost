@@ -71,10 +71,13 @@ func Install(l Layout) error {
 		return err
 	}
 	defer unlock()
-	if _, err := decideInstall(installedVersion(), version.Current()); err != nil {
+	kind, err := decideInstall(installedVersion(), version.Current())
+	if err != nil {
 		return err
 	}
-	// an interrupted update is finished or undone before anything else
+	// an interrupted update is finished or undone before anything else; a
+	// version put back by it needs none of its own steps, because this one
+	// installs itself over it next
 	_ = winsec.EnablePrivileges("SeBackupPrivilege", "SeRestorePrivilege", "SeDebugPrivilege")
 	if _, err := recoverUpdate(l, sid); err != nil && ExitCode(err) != CodeRolledBack {
 		return err
@@ -95,13 +98,22 @@ func Install(l Layout) error {
 		return err
 	}
 	// a running install holds the binary open; stop it before replacing it
-	if err := requireStopped(); err != nil {
+	restore, err := requireStopped()
+	if err != nil {
 		return err
 	}
 	if err := copyBinary(img, self, l.Exe()); err != nil {
+		// copyBinary leaves the installed program as it was
+		restore()
 		return fmt.Errorf("copying the program: %w", err)
 	}
 	if err := installSteps(l, sid); err != nil {
+		if kind != installRepair {
+			// The new program is in place but its steps are not all done:
+			// started now, it would run on a mixed install (SF-1).
+			return fmt.Errorf("%w; SoiréeHost was left stopped, because the new version is only partly installed: run setup again", err)
+		}
+		restore()
 		return err
 	}
 	// start at sign-in, for the installing user (owner decision of 15 Nov
@@ -139,20 +151,25 @@ func Repair(l Layout) error {
 	// SeDebugPrivilege lets setup wait for each service's process to end
 	_ = winsec.EnablePrivileges("SeDebugPrivilege")
 	if !child {
-		rolled, err := recoverUpdate(l, sid)
+		rec, err := recoverUpdate(l, sid)
 		if err != nil {
 			return err
 		}
-		if rolled {
-			// the restored program repeats its own steps when run again
-			return fail(CodeRolledBack, errors.New("an interrupted update was undone and the previous version restored; run Repair again if anything is still wrong"))
+		if rec.rolledBack {
+			// the restored version's own steps run here or in its own
+			// repair (PR3-2)
+			return finishRestored(l, rec, unlock, fail(CodeRolledBack, errors.New("an interrupted update was undone and the previous version restored and set up again")))
 		}
 	}
 	// cloudflared.exe is open while the tunnel runs
-	if err := requireStopped(); err != nil {
+	restore, err := requireStopped()
+	if err != nil {
 		return err
 	}
 	if err := installSteps(l, sid); err != nil {
+		// repair writes this program's own files again, so what is in place
+		// is one version whichever step failed (SF-1)
+		restore()
 		return err
 	}
 	return startSupervisor()
@@ -430,13 +447,24 @@ func Report(cmd Command, err error) {
 
 // requireStopped stops the installed services before their files or folders
 // are changed. One that does not stop ends the action, as in apply-update
-// (sharp-edges finding SE7-8); those that did stop are started again.
-func requireStopped() error {
-	if stopServices() {
-		return nil
+// (sharp-edges finding SE7-8), and the services are put back as they were.
+// On success it returns restore, which the caller runs if a later step
+// fails, so a failed install or repair does not leave SoiréeHost stopped
+// (SF-1). Either way the supervisor is started again only if a service was
+// running before; it starts the workers itself. On a first install nothing
+// was running and nothing is started.
+func requireStopped() (restore func(), err error) {
+	wasRunning := servicesRunning()
+	restore = func() {
+		if wasRunning {
+			_ = startSupervisor()
+		}
 	}
-	_ = startSupervisor()
-	return fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
+	if stopServices() {
+		return restore, nil
+	}
+	restore()
+	return nil, fail(CodeFailed, errors.New("a SoiréeHost service did not stop; restart the PC and run setup again"))
 }
 
 func writeControlUsers(root, user string) error {
@@ -534,8 +562,17 @@ func setRequiredPrivileges(h windows.Handle, privs ...string) error {
 }
 
 // startSupervisor starts the supervisor service, which starts the workers.
+// It first sets the service to start automatically again, undoing
+// holdSupervisor: every start setup means to make goes through here.
 func startSupervisor() error {
-	name := winsec.SupervisorService
+	if err := setSupervisorStart(windows.SERVICE_AUTO_START); err != nil {
+		return err
+	}
+	return startService(winsec.SupervisorService)
+}
+
+// startService starts one service as it is configured.
+func startService(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -548,6 +585,36 @@ func startSupervisor() error {
 	defer s.Close() //nolint:errcheck // nothing to do on failure
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("starting %s: %w", name, err)
+	}
+	return nil
+}
+
+// holdSupervisor sets the supervisor service to disabled while an update
+// changes its files or settings (post-Stage 3 review finding PR3-4). The
+// service manager's recovery action, scheduled 5, 30 or 60 seconds after a
+// failure, cannot be cancelled once queued, but it cannot start a disabled
+// service. A service that is running keeps running; the caller stops it.
+// startSupervisor and every install or repair (registerServices) set the
+// start type back, so a setup run interrupted here heals at the next one.
+func holdSupervisor() error {
+	return setSupervisorStart(windows.SERVICE_DISABLED)
+}
+
+// setSupervisorStart changes only the supervisor's start type.
+func setSupervisorStart(start uint32) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect() //nolint:errcheck // nothing to do on failure
+	s, err := m.OpenService(winsec.SupervisorService)
+	if err != nil {
+		return err
+	}
+	defer s.Close() //nolint:errcheck // nothing to do on failure
+	if err := windows.ChangeServiceConfig(s.Handle, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE,
+		nil, nil, nil, nil, nil, nil, nil); err != nil {
+		return fmt.Errorf("setting the start type of %s: %w", winsec.SupervisorService, err)
 	}
 	return nil
 }
@@ -589,6 +656,11 @@ func Uninstall(l Layout, purge bool) error {
 	for _, spec := range services {
 		s, err := m.OpenService(spec.name)
 		if err != nil {
+			// one that exists but cannot be opened may still run (SF-2)
+			if !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+				allStopped = false
+				errs = append(errs, fmt.Errorf("opening %s: %w", spec.name, err))
+			}
 			continue
 		}
 		if !stopAndWait(s) {

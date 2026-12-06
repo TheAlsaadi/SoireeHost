@@ -314,3 +314,17 @@ func TestKeepStopped(t *testing.T) {
 		}
 	}
 }
+
+func TestLastLine(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"", ""},
+		{"\r\n \r\n", ""},
+		{"soireehost: a SoiréeHost service did not stop\r\n", "soireehost: a SoiréeHost service did not stop"},
+		{"first\nsecond\n\n", "second"},
+		{strings.Repeat("é", 200), strings.Repeat("é", 150) + "…"},
+	} {
+		if got := lastLine([]byte(c.in)); got != c.want {
+			t.Errorf("lastLine(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

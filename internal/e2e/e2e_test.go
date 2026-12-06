@@ -63,7 +63,9 @@ func TestMain(m *testing.M) {
 		fmt.Println("see the Application event log (source SoireeHost) for its reason")
 		os.Exit(1)
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	stopSharedShareAtExit()
+	os.Exit(code)
 }
 
 func waitSupervisor(within time.Duration) error {
