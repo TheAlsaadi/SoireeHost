@@ -2,6 +2,8 @@ package supervisor
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
 	"slices"
 	"testing"
 
@@ -162,5 +164,27 @@ func TestMCPRefusesEveryUnapprovableMethod(t *testing.T) {
 	var list ipc.ApprovalListResult
 	if err := h.call(ipc.MethodApprovalList, ipc.None{}, &list); err != nil || len(list.Pending) != 0 {
 		t.Fatalf("pending approvals after refused requests: %+v, %v", list, err)
+	}
+}
+
+// S-37: turning MCP off stands even when its setting cannot be written: the
+// state file goes, and a missing file reads as off at the next start.
+func TestMCPOffWhenStateCannotBeWritten(t *testing.T) {
+	h := start(t)
+	h.turnMCP(true)
+	f := h.paths.MCPStateFile()
+	if err := os.Remove(f); err != nil {
+		t.Fatal(err)
+	}
+	// a folder in its place: writing the file now fails, removing it works
+	if err := os.Mkdir(f, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.turnMCP(false)
+	if _, err := os.Stat(f); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the MCP state path is still there: %v", err)
+	}
+	if h.sup.mcpOn() || readMCPState(f) {
+		t.Fatal("MCP would be on after a restart")
 	}
 }

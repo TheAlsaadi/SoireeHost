@@ -41,6 +41,43 @@ func setMCP(t *testing.T, c *ipc.Client, on bool) {
 	}
 }
 
+// mcpOffAtEnd turns MCP off when the test ends, pass or fail. Cleanups run
+// after t.Context() is cancelled, so it dials with a context of its own.
+func mcpOffAtEnd(t *testing.T) {
+	t.Helper()
+	file := ipc.PipeFilePath(layout(t).DataRoot, ipc.ControlPipeFile)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		c, err := ipc.DialControlFile(ctx, file, winsec.ServiceSID(winsec.SupervisorService))
+		if err != nil {
+			t.Logf("turning MCP off at the end: %v", err)
+			return
+		}
+		defer func() { _ = c.Close() }()
+		if err := c.Call(ctx, ipc.MethodMCPSet, ipc.MCPSetParams{On: false}, nil); err != nil {
+			t.Logf("turning MCP off at the end: %v", err)
+		}
+	})
+}
+
+// auditEnd is the newest audit entry's sequence number; audit.list pages
+// forward from After.
+func auditEnd(t *testing.T, c *ipc.Client) uint64 {
+	t.Helper()
+	var after uint64
+	for {
+		var al ipc.AuditListResult
+		if err := call(t, c, ipc.MethodAuditList, ipc.AuditListParams{After: after, Limit: ipc.MaxAuditPage}, &al); err != nil {
+			t.Fatal(err)
+		}
+		if len(al.Entries) == 0 {
+			return after
+		}
+		after = al.Entries[len(al.Entries)-1].Seq
+	}
+}
+
 func mcpState(t *testing.T, c *ipc.Client) bool {
 	t.Helper()
 	var r ipc.MCPGetResult
@@ -101,8 +138,8 @@ func TestMCPPipeOnInstalledSystem(t *testing.T) {
 		t.Fatal("the MCP pipe-name file exists while MCP is off")
 	}
 
+	mcpOffAtEnd(t)
 	setMCP(t, c, true)
-	t.Cleanup(func() { setMCP(t, control(t), false) })
 	name := livePipe(t, ipc.MCPPipeFile)
 	if !strings.HasPrefix(name, `\\.\pipe\`+ipc.MCPPipePrefix) {
 		t.Fatalf("MCP pipe name %q", name)
@@ -115,6 +152,7 @@ func TestMCPPipeOnInstalledSystem(t *testing.T) {
 
 	// refused calls: secrets, the switch, deciding approvals and asking for
 	// a secret change are not on the MCP pipe's allow-list
+	since := auditEnd(t, c)
 	refused := []struct {
 		method string
 		params any
@@ -133,7 +171,7 @@ func TestMCPPipeOnInstalledSystem(t *testing.T) {
 		}
 	}
 	var al ipc.AuditListResult
-	if err := call(t, c, ipc.MethodAuditList, ipc.AuditListParams{Limit: ipc.MaxAuditPage}, &al); err != nil {
+	if err := call(t, c, ipc.MethodAuditList, ipc.AuditListParams{After: since, Limit: ipc.MaxAuditPage}, &al); err != nil {
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}
@@ -190,6 +228,7 @@ func TestMCPSetupTurnsMCPOff(t *testing.T) {
 	requireSetupE2E(t)
 	l := layout(t)
 	state := supervisor.Paths{Root: l.DataRoot}.MCPStateFile()
+	mcpOffAtEnd(t)
 	steps := []struct {
 		name string
 		run  func() setup.Code

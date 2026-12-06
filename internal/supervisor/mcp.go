@@ -170,10 +170,15 @@ func (s *Supervisor) mcpSet(c winsec.Caller, p *ipc.MCPSetParams) (any, *ipc.Err
 		s.mcp.asks.clear()
 	}
 	if err := s.writeMCPState(p.On); err != nil {
-		if !p.On {
-			_ = s.record(actorOf(c.SID), audit.MCPSet, map[string]string{"on": "false", "outcome": "not_saved"})
+		if p.On {
+			return nil, ipc.Errorf(ipc.CodeInternal, "The MCP setting could not be saved, so MCP stays off.")
 		}
-		return nil, ipc.Errorf(ipc.CodeInternal, "The MCP setting could not be saved. MCP is off until the service restarts.")
+		// a missing state file reads as off: never leave {"on":true} behind
+		// for the next start (S-37)
+		if rerr := os.Remove(s.opts.Paths.MCPStateFile()); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+			_ = s.record(actorOf(c.SID), audit.MCPSet, map[string]string{"on": "false", "outcome": "not_saved"})
+			return nil, ipc.Errorf(ipc.CodeInternal, "MCP is off now, but the setting could not be saved, so it may come back on when the service restarts. Run Repair from the Doctor page.")
+		}
 	}
 	if p.On {
 		if err := s.mcpStartLocked(); err != nil {
