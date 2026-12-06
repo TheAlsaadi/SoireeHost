@@ -184,7 +184,7 @@ export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> 
  */
 export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(3630955310).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 

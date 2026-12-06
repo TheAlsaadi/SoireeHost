@@ -1,0 +1,226 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"context"
+	"errors"
+	"net"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
+	"github.com/TheAlsaadi/SoireeHost/internal/secrets"
+	"github.com/TheAlsaadi/SoireeHost/internal/setup"
+	"github.com/TheAlsaadi/SoireeHost/internal/supervisor"
+	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
+)
+
+// setMCP turns MCP on or off through the control pipe. Turning it on is a
+// weakening change, so it must come back confirmation_required first (S-32,
+// S-37).
+func setMCP(t *testing.T, c *ipc.Client, on bool) {
+	t.Helper()
+	p := ipc.MCPSetParams{On: on}
+	err := call(t, c, ipc.MethodMCPSet, p, nil)
+	if on {
+		var e *ipc.Error
+		if !errors.As(err, &e) || e.Code != ipc.CodeConfirmationRequired || e.Confirmation == nil {
+			t.Fatalf("turning MCP on did not ask for confirmation: %v", err)
+		}
+		p.Confirmation = e.Confirmation.Token
+		err = call(t, c, ipc.MethodMCPSet, p, nil)
+	}
+	if err != nil {
+		t.Fatalf("turning MCP on=%v: %v", on, err)
+	}
+}
+
+func mcpState(t *testing.T, c *ipc.Client) bool {
+	t.Helper()
+	var r ipc.MCPGetResult
+	if err := call(t, c, ipc.MethodMCPGet, ipc.None{}, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r.On
+}
+
+// mcpPipeFile is the MCP pipe-name file; it exists only while MCP is on.
+func mcpPipeFile(t *testing.T) string {
+	t.Helper()
+	return ipc.PipeFilePath(layout(t).DataRoot, ipc.MCPPipeFile)
+}
+
+// mcpClient dials the MCP pipe the way the mcp role does: the name from its
+// file, and the file's and the pipe's owner checked against the supervisor's
+// service SID (DR-1).
+func mcpClient(t *testing.T) *ipc.Client {
+	t.Helper()
+	file, sup := mcpPipeFile(t), string(winsec.SupervisorAccount())
+	c := ipc.NewClient(func(ctx context.Context) (net.Conn, error) { return ipc.DialFile(ctx, file, sup) })
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
+func gone(path string) bool {
+	_, err := os.Stat(path)
+	return errors.Is(err, os.ErrNotExist)
+}
+
+// waitGone waits for the supervisor to remove a file it removes in the
+// background of a change.
+func waitGone(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !gone(path) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s is still there", path)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// S-37, S-38 on the installed services: MCP is off after install, with no
+// pipe; turning it on needs a confirmation; the pipe then admits control
+// users only and serves only its allow-list, refusing and auditing a secret
+// call; turning it off closes it again. The mcp role itself refuses to run
+// elevated.
+func TestMCPPipeOnInstalledSystem(t *testing.T) {
+	waitAllRunning(t)
+	c := control(t)
+	file := mcpPipeFile(t)
+	if mcpState(t, c) {
+		t.Fatal("MCP is on after install")
+	}
+	if !gone(file) {
+		t.Fatal("the MCP pipe-name file exists while MCP is off")
+	}
+
+	setMCP(t, c, true)
+	t.Cleanup(func() { setMCP(t, control(t), false) })
+	name := livePipe(t, ipc.MCPPipeFile)
+	if !strings.HasPrefix(name, `\\.\pipe\`+ipc.MCPPipePrefix) {
+		t.Fatalf("MCP pipe name %q", name)
+	}
+	m := mcpClient(t)
+	var st ipc.MCPStatusResult
+	if err := call(t, m, ipc.MethodMCPStatus, ipc.None{}, &st); err != nil || st.State == "" {
+		t.Fatalf("mcp.status: %+v, %v", st, err)
+	}
+
+	// refused calls: secrets, the switch, deciding approvals and asking for
+	// a secret change are not on the MCP pipe's allow-list
+	refused := []struct {
+		method string
+		params any
+	}{
+		{ipc.MethodSecretSet, ipc.SecretSetParams{Name: secrets.TunnelToken, Value: canary}},
+		{ipc.MethodSecretRemove, ipc.SecretRemoveParams{Name: secrets.TunnelToken}},
+		{ipc.MethodMCPSet, ipc.MCPSetParams{On: false}},
+		{ipc.MethodApprovalDecide, ipc.ApprovalDecideParams{ID: "0123456789abcdef", Approve: true}},
+		{ipc.MethodConfigExport, ipc.None{}},
+		{ipc.MethodApprovalAsk, ipc.ApprovalRequestParams{Method: ipc.MethodSecretSet, Params: []byte(`{}`)}},
+	}
+	for _, r := range refused {
+		err := call(t, m, r.method, r.params, nil)
+		if e, ok := errors.AsType[*ipc.Error](err); !ok || e.Code != ipc.CodeForbidden {
+			t.Errorf("%s on the MCP pipe: %v", r.method, err)
+		}
+	}
+	var al ipc.AuditListResult
+	if err := call(t, c, ipc.MethodAuditList, ipc.AuditListParams{Limit: ipc.MaxAuditPage}, &al); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, e := range al.Entries {
+		if e.Action == "mcp.refused" && e.Detail["origin"] == "mcp" {
+			seen[e.Detail["method"]] = true
+		}
+	}
+	for _, meth := range []string{ipc.MethodSecretSet, ipc.MethodSecretRemove, ipc.MethodMCPSet, ipc.MethodApprovalDecide} {
+		if !seen[meth] {
+			t.Errorf("refused %s not audited as mcp.refused", meth)
+		}
+	}
+
+	// S-30 on the fourth pipe: another account can neither read its name
+	// nor open it
+	user := "shmcp" + randHex()[:6]
+	pass := "Aa1!" + randHex()[:10]
+	if out, err := exec.CommandContext(t.Context(), "net", "user", user, pass, "/add").CombinedOutput(); err != nil { // #nosec G204 -- test user on a throwaway runner
+		t.Fatalf("creating test user: %v %s", err, out)
+	}
+	defer func() { _ = exec.CommandContext(context.Background(), "net", "user", user, "/delete").Run() }() //nolint:gosec // G204: test user on a throwaway runner
+	tok := logon(t, user, pass)
+	defer func() { _ = tok.Close() }()
+	res := asUser(t, tok, func() map[string]error {
+		_, err := os.ReadFile(file) // #nosec G304 -- fixed SoiréeHost path
+		return map[string]error{"read the MCP pipe-name file": err, "open the MCP pipe": openPipe(name)}
+	})
+	for what, err := range res {
+		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+			t.Errorf("second user could %s (error: %v)", what, err)
+		}
+	}
+
+	// the role refuses to run elevated, as on this runner
+	cmd := exec.CommandContext(t.Context(), layout(t).Exe(), "mcp") // #nosec G204 -- the installed program
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Errorf("the mcp role ran elevated: %s", out)
+	}
+
+	// off: no file, and the old name admits nobody
+	setMCP(t, c, false)
+	waitGone(t, file)
+	if err := openPipe(name); err == nil {
+		t.Error("the MCP pipe still accepts connections after MCP was turned off")
+	}
+}
+
+// S-37: setup turns MCP off at install, repair and uninstall, so a data
+// folder that outlives SoiréeHost never brings an open MCP pipe back. Runs
+// in the setup step (SOIREEHOST_SETUP_E2E=1): it uninstalls and installs
+// again.
+func TestMCPSetupTurnsMCPOff(t *testing.T) {
+	requireSetupE2E(t)
+	l := layout(t)
+	state := supervisor.Paths{Root: l.DataRoot}.MCPStateFile()
+	steps := []struct {
+		name string
+		run  func() setup.Code
+	}{
+		{"install", func() setup.Code { return runExe(t, ciCopy, "install") }},
+		{"repair", func() setup.Code { return runExe(t, l.Exe(), "repair") }},
+		{"uninstall", func() setup.Code { return runExe(t, ciCopy, "uninstall") }},
+	}
+	for _, s := range steps {
+		setMCP(t, control(t), true)
+		if gone(state) || gone(mcpPipeFile(t)) {
+			t.Fatalf("before %s: MCP on, but its state or pipe-name file is missing", s.name)
+		}
+		if code := s.run(); code != setup.CodeOK {
+			t.Fatalf("setup %s exited %d", s.name, code)
+		}
+		if !gone(state) {
+			t.Errorf("after setup %s the MCP state file is still there", s.name)
+		}
+		if s.name == "uninstall" {
+			// the data folder was kept: install again for the steps after this
+			if code := runExe(t, ciCopy, "install"); code != setup.CodeOK {
+				t.Fatalf("install after uninstall exited %d", code)
+			}
+		}
+		waitAllRunning(t)
+		if mcpState(t, control(t)) {
+			t.Errorf("MCP is on after setup %s", s.name)
+		}
+		if !gone(mcpPipeFile(t)) {
+			t.Errorf("the MCP pipe-name file is there after setup %s", s.name)
+		}
+	}
+}
