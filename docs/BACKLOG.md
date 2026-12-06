@@ -41,8 +41,8 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-31 | The audit log is never archived (proposed) | Low | M |
 | EN-32 | Nothing reminds the user of an unfinished update (proposed) | Med | S |
 | EN-33 | CI repeats its test-step PowerShell in nine places (proposed) | Low | S |
-| EN-34 | After an upgrade through the installer window, the running panel stays on the old version (proposed) | Med | S |
-| EN-35 | The setup window's heading "already installed" shows a focus ring (proposed) | Low | S |
+| EN-34 | After an upgrade through the installer window, the running panel stays on the old version (done 6 Dec 2026) | Med | S |
+| EN-35 | The setup window's heading "already installed" shows a focus ring (done 6 Dec 2026) | Low | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -283,16 +283,18 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Files:** `.github/workflows/ci.yml`, `build/`
 - **Value / effort:** Low / S. **Earliest:** after 1.0.0. Proposed, not decided.
 
-### EN-34: Upgrade through the installer window leaves the old panel running (proposed)
+### EN-34: Upgrade through the installer window leaves the old panel running (done)
 
 - **Problem:** found on the owner's PC, 5 Dec 2026: after "Upgrade to 1.0.0" from rc.1 the services ran 1.0.0, but the tray panel already open stayed on the old version until the owner quit it from the tray and reopened it.
 - **Change:** setup closes or restarts a running panel after an upgrade, or tells the user to quit and reopen it.
 - **Files:** `internal/setup`
-- **Value / effort:** Med / S. **Earliest:** 1.0.1. Proposed, not decided.
+- **Value / effort:** Med / S. **Earliest:** 1.0.1.
+- **Status:** done on 6 Dec 2026 for 1.0.2. The installer window held a different single-instance lock from the installed panel's, so the new panel handed over to the old tray panel and quit; the in-app update never hit this because the panel that raised the prompt is the one that exits. After a successful install or upgrade the installer window now ends the user's open panel, unelevated and in the user's session, and then starts the installed one. No screen text changed. ADR-0010 amendment; tests in `internal/gui/panelstop_test.go`; the real-panel check is manual (`docs/RELEASE_CHECKLIST.md`).
 
-### EN-35: A focus ring on the setup window's heading (proposed)
+### EN-35: A focus ring on the setup window's heading (done)
 
 - **Problem:** the heading "SoiréeHost is already installed" shows a visible focus ring although it is not interactive.
 - **Change:** do not give the heading focus, or give it no ring (check how focus is moved when the window opens).
 - **Files:** the setup window in `frontend/src`
-- **Value / effort:** Low / S. **Earliest:** 1.0.1. Proposed, not decided.
+- **Value / effort:** Low / S. **Earliest:** 1.0.1.
+- **Status:** done on 6 Dec 2026 for 1.0.2. Focus still moves to the heading when a screen opens, so a screen reader reads it, but `h1` and `h2` with `tabindex="-1"` no longer draw the ring (`styles/app.css`): Chromium matches `:focus-visible` for script focus on a page that opened before any click. Buttons and fields keep theirs. The first-run steps use the same headings. Component test in `SetupWindow.test.ts`; before and after screenshots, light and dark, in `docs/design/en-34-35/`.

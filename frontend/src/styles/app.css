@@ -30,6 +30,15 @@ body {
   outline-offset: var(--focus-offset);
 }
 
+/* A heading that script focuses when a screen opens (so a screen reader
+   reads it) is not a control and cannot be reached with Tab. Chromium still
+   matches :focus-visible when a page opens before any click, so it would
+   show a ring on text that does nothing (EN-35). Controls keep theirs. */
+h1[tabindex="-1"]:focus-visible,
+h2[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 .mono {
   font-family: var(--font-mono);
 }

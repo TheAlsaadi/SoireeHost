@@ -54,6 +54,10 @@ A release candidate (`vX.Y.Z-rc.N`) is published as a GitHub pre-release (owner 
 - [x] On a PC or VM running the previous release: Check now finds the update ("Update ready"), Install update raises one prompt, the new version runs, the control panel reopens, and the settings are kept (S-64). Do this at once after publishing: installs look for updates only at `releases/latest` (`update.ManifestURL`), which ignores drafts and pre-releases, so it cannot be checked earlier. If it fails, it is a rollback trigger: mark the release as a pre-release at once (below). **For 1.0.1 (owner's decision, 5 Dec 2026):** the owner runs it on their own PC, which runs 1.0.0 (upgraded from rc.1 through the installer window): Settings > Updates > Check now, then Install update, one Windows prompt, sites and settings kept. It closes S-64, Partial until then; record the result in `docs/SECURITY_CHECKLIST.md` and `docs/HISTORY.md`. (1.0.1, 6 Dec 2026: done on the owner's PC, which ran 1.0.0. Check now found 1.0.1, Install update raised one Windows prompt, and the site, token and settings were kept. S-64 is Pass.)
 - [x] HISTORY.md records the release, its workflow run and the checks above. (1.0.1, 6 Dec 2026: `docs/HISTORY.md`, "1.0.1".)
 
+**For 1.0.2 (EN-34):** on a PC or VM that runs 1.0.1 with its control panel open in the tray, start the 1.0.2 `soireehost.exe` from another folder, choose Upgrade, and check that the old panel closes by itself and the new one opens showing 1.0.2, with the site and token kept. It needs its own run, apart from the update-by-clicking check above, because either one upgrades the PC: use the draft's `soireehost.exe` on a VM that runs 1.0.1, or do it on the owner's PC before the in-app update.
+
+- [ ] EN-34: the installer window's upgrade closes the open panel and opens the new one on 1.0.2.
+
 ## If a published release is bad
 
 There is no downgrade path, by design (S-62): installs refuse anything older than what they run.
