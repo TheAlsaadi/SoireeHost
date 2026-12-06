@@ -1,6 +1,6 @@
 # ADR-0007: Tunnel role, quick share and tunnel-token mode
 
-**Status:** Accepted by the owner on 15 Nov 2026
+**Status:** Accepted by the owner on 15 Nov 2026. Amendment of 6 Dec 2026 (EN-28, *Removing the token* in section 5): proposed, for release 1.0.2
 **Date:** 14 Nov 2026
 **Deciders:** Owner
 
@@ -102,6 +102,7 @@ Each line of stderr is read with a 64 KB cap and decoded as JSON. Lines that do 
 
 - **Token check.** `secret.set` for `tunnel_token` checks the format before storing. The value must be standard base64 of JSON with exactly the keys `a` (32 hex characters), `t` (a UUID), `s` (base64 of 32 to 256 bytes) and optionally `e` (a short lower-case label), no other keys and no trailing data. Anything else is refused with "This is not a Cloudflare Tunnel token. Copy the token from the tunnel's install command in the Cloudflare dashboard. An API key or API token cannot be used." That covers a Global API Key, an API token, a certificate and arbitrary text (S-50).
 - **Running it.** cloudflared runs with that token whenever one is set and the switch is not offline.
+- **Removing the token (EN-28, amendment of 6 Dec 2026, release 1.0.2).** `secret.remove {name: "tunnel_token"}` deletes the stored token. Afterwards the app behaves exactly as if no token had ever been set: the supervisor pushes a plan without a token (section 9), the launcher stops the token tunnel's cloudflared, `token_set` turns false, and sites that relied on the permanent address show as not online and lose that address in the control panel. Quick shares are separate tunnels in the same plan and keep running, and the offline switch is not touched. Nothing is kept to restore the token: to use the tunnel again the user saves its token again, from the Cloudflare dashboard, and that first save needs no confirmation. The tunnel itself, its public hostnames and its DNS records stay in the user's Cloudflare account; SoiréeHost cannot change them. Removal is not a weakening change (S-32): it takes sites off the internet rather than exposing anything, so it carries no server-issued confirmation, and the control panel asks the user first with its own dialog, naming what stops working.
 - **Ingress.** It points at the main listener (`127.0.0.1:8787` by default), where Caddy routes by Host header. The control panel shows the hostname and the exact service URL to enter in the dashboard (Phase 5). `status.get` carries the service URL now.
 - **No port forwarding.** There is still no setting of any kind for it (S-03). A test asserts that no config field, control method or listen address can bind beyond loopback.
 
@@ -143,7 +144,7 @@ All tunnel state changes go through one lock (`tunnelMu`) and one function, `pus
 2. it builds the whole `TunnelPlan`;
 3. it sends it synchronously and returns the launcher's answer.
 
-`secret.set` holds `tunnelMu` from the "is one already set?" check through storing and pushing, so two first sets in a row are serialised and the second needs confirmation. A delivery error comes back as a warning in the result ("Saved. The tunnel did not take the new token: …"), not hidden. Because the plan is the whole desired state, the last push always wins, whatever order earlier ones finished in. The tunnel connecting, a config change touching quick shares or the offline switch, and a new quick-share hostname all call `pushTunnel` or the web reload under the same locks, in a fixed order (`changeMu` before `tunnelMu`), so they cannot deadlock.
+`secret.set` holds `tunnelMu` from the "is one already set?" check through storing and pushing, so two first sets in a row are serialised and the second needs confirmation. `secret.remove` (EN-28) holds `changeMu` and then `tunnelMu` from its "is one set?" check through deleting and pushing, so two removals are serialised (the second answers `not_found`), and a removal cannot interleave with a token set or a config change. A delivery error comes back as a warning in the result ("Saved. The tunnel did not take the new token: …"), not hidden. Because the plan is the whole desired state, the last push always wins, whatever order earlier ones finished in. The tunnel connecting, a config change touching quick shares or the offline switch, and a new quick-share hostname all call `pushTunnel` or the web reload under the same locks, in a fixed order (`changeMu` before `tunnelMu`), so they cannot deadlock.
 
 ### 10. Firewall block rules (S-02)
 

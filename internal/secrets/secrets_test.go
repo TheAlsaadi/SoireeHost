@@ -105,6 +105,47 @@ func TestReplaceAndRemove(t *testing.T) {
 	}
 }
 
+// EN-28, S-40: removing the tunnel token deletes both files of its pair, a
+// leftover half is removed too, and the store's other secrets (the audit
+// anchor) are left alone.
+func TestRemoveDeletesThePair(t *testing.T) {
+	s := newStore(t)
+	value := []byte("CANARY-remove-eyJhIjoiIn0")
+	if err := s.Set(TunnelToken, value); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set("audit_anchor", []byte("anchor")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(TunnelToken); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{s.blobPath(TunnelToken), s.metaPath(TunnelToken)} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("%s still there after Remove: %v", filepath.Base(p), err)
+		}
+	}
+	if st, err := s.Status(TunnelToken); err != nil || st.Set || !st.SetAt.IsZero() {
+		t.Fatalf("status after Remove %+v, %v", st, err)
+	}
+	if got, err := s.Get("audit_anchor"); err != nil || string(got) != "anchor" {
+		t.Fatalf("another secret was touched: %q %v", got, err)
+	}
+	testutil.SweepFiles(t, s.dir, value, nil)
+
+	// a time file left without its blob (an earlier Remove that stopped
+	// half way) is removed as well
+	if err := os.WriteFile(s.metaPath(TunnelToken), []byte(`{"set_at":"2026-12-06T10:00:00Z"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(TunnelToken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(s.metaPath(TunnelToken)); !os.IsNotExist(err) {
+		t.Errorf("leftover time file kept: %v", err)
+	}
+}
+
 func TestRejectsBadInput(t *testing.T) {
 	s := newStore(t)
 	for _, name := range []string{"", `..\x`, "a/b", "Tunnel", "x.bin", strings.Repeat("a", 40)} {

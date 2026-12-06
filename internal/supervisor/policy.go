@@ -72,6 +72,12 @@ var policies = map[string]policy{
 		}
 		return ipc.SecretStatusResult{Secrets: []ipc.SecretStatus{{Name: st.Name, Set: st.Set, SetAt: st.SetAt}}}, nil
 	}},
+	// EN-28: deleting the token weakens no protection (sites stop being
+	// served), so it needs no server-issued confirmation; the control panel
+	// asks the user first, and the call is audited.
+	ipc.MethodSecretRemove: {kind: kindChange, handle: withParams(func(s *Supervisor, c winsec.Caller, p *ipc.SecretRemoveParams) (any, *ipc.Error) {
+		return s.secretRemove(c, p)
+	})},
 	ipc.MethodAuditList: {kind: kindRead, handle: withParams(func(s *Supervisor, _ winsec.Caller, p *ipc.AuditListParams) (any, *ipc.Error) {
 		return s.auditList(p)
 	})},

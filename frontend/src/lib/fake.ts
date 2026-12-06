@@ -149,6 +149,11 @@ export function fakeApi(): Api {
       tokenSet = true;
       return { secrets: [{ name: "tunnel_token", set: true, set_at: now() }] };
     },
+    removeTunnelToken: async () => {
+      if (!tokenSet) return fail("not_found", "No tunnel token is saved.");
+      tokenSet = false;
+      return { secrets: [{ name: "tunnel_token", set: false }] };
+    },
     exportConfig: async () => JSON.stringify(cfg, null, 2),
     importConfig: async () => fail("confirmation_required", "Confirm.", { token: "e".repeat(32), sentences: ["Importing replaces all your settings: 4 site(s) now, 4 after the import."], expires: now() }),
     confirmImport: async () => change(),

@@ -126,6 +126,17 @@ export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> 
 }
 
 /**
+ * RemoveTunnelToken deletes the saved tunnel token (EN-28). The control
+ * panel asks the user first; the supervisor records it in the change
+ * history and stops the token tunnel.
+ */
+export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResult> {
+    return $Call.ByID(3630955310).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
+/**
  * Rollback restores a saved revision.
  */
 export function Rollback(revision: number, confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
