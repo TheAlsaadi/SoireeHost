@@ -322,6 +322,17 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - `go test ./...`: passed, apart from two failures caused by the PC, not the code: `TestConfigImport` (the known local port clash, as for 1.0.0) and `TestBodyLimit` once (the 413 response was cut by a connection reset while the whole suite ran; `internal/worker` is unchanged since `v1.0.0`, and the test passed three times out of three on its own). CI decides;
   - up to date: Go 1.27.4, every direct Go module at its newest version, cloudflared 2026.12.0 and CRS 4.31.0; the Dependabot, code-scanning and secret-scanning alert lists empty.
 - After pull request 81 merged (`0833f60`), Isolation on `main` failed twice in three runs (47564744060, 47567883944) in `TestUpdateRollbackRestoresSystem/rollback_retried_after_a_held_file`: the rollback finished by another version (PR3-2) started the restored supervisor, and the restored program's repair then had to stop it while it was still starting, which outlasted its 20-second stop deadline (the failing runs took 30 s longer: the deadline plus the process wait), so it exited 1. The fix leaves the services stopped for that repair, which starts them; a new test hook checks at the handover that they are stopped. A failed child setup's error now carries its last line of output.
+- Pull requests merged after `v1.0.0` and before the tag:
+  - 80: the new logo (see above);
+  - 81: the PR3-1 to PR3-5 fixes and the 1.0.1 preparation (see above);
+  - 83: ADR-0006's downgrade amendment accepted by the owner, and the CLAUDE.md status;
+  - 84: `minimatch` 11.0.10, which fixes Dependabot alert 5;
+  - 85: the rollback regression from PR3-2. After a rollback finished by another version, the services stay stopped until the restored program's repair starts them. CI now builds the test's 1.2.0 with `setuptesthooks`. A run before the fix failed; three runs with the fix passed;
+  - 86: the CI build and Isolation jobs start at once, instead of after the Go checks. A run takes about 16 to 17 minutes, against about 28 before.
+- **`v1.0.1` released** (published 6 Dec 2026, 2026-12-05T23:46:02Z): https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.1. Annotated tag `v1.0.1` on `f9c3fda` (the merge of pull request 86). Release run 47582233368: every job passed, and the owner approved the `release` environment. `releases/latest/download/manifest.json` names 1.0.1.
+  - Draft checks before publishing: `SHA256SUMS` matched for all four files; `gh attestation verify` passed (built by `release.yml` from `refs/tags/v1.0.1`); `manifest.json`, signed with key `229bc25eefe83c4a`, names 1.0.1 and matches the exe's size (120305664 bytes) and SHA-256.
+- **S-64 Pass** (6 Dec 2026). The owner ran the in-app update on the PC that runs 1.0.0: Settings, Updates, Check now, then Install update. It installed 1.0.1 with one Windows prompt, and the site, token and settings were kept. The installer upgrade from rc.1 to 1.0.0 (5 Dec 2026) had already kept the site and token. `docs/SECURITY_CHECKLIST.md` records this.
+- Open after 1.0.1, seen by the owner on 6 Dec 2026: the title bar and the in-app header show the small-size logo, which looks blocky, while the taskbar shows the full logo. A separate session is fixing this for 1.0.2, in progress.
 
 ## 1.0.2 (from 6 Dec 2026)
 
