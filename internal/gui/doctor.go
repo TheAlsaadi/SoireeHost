@@ -47,7 +47,22 @@ func (s *Control) DoctorLocal(ctx context.Context) []ipc.DoctorCheck {
 	if l.running == nil {
 		l = defaultDoctorLocal
 	}
-	sup, running := s.checkSupervisor(ctx, l)
+	return runDoctorLocal(ctx, s.c, l)
+}
+
+// DoctorLocalAt runs the same checks for the program at exe instead of the
+// running one, with the same readers. The installed-system tests use it,
+// because the test binary is not the installed program. It is a function,
+// not a Control method, so Wails does not bind it: no panel call takes a
+// path (S-31).
+func DoctorLocalAt(ctx context.Context, c caller, exe string) []ipc.DoctorCheck {
+	l := defaultDoctorLocal
+	l.exe = func() (string, error) { return exe, nil }
+	return runDoctorLocal(ctx, c, l)
+}
+
+func runDoctorLocal(ctx context.Context, c caller, l doctorLocal) []ipc.DoctorCheck {
+	sup, running := checkSupervisor(ctx, c, l)
 	return []ipc.DoctorCheck{sup, checkIdentity(l), checkUnfinished(l, running, time.Now())}
 }
 
@@ -55,7 +70,7 @@ func repairFix() *ipc.DoctorFix { return &ipc.DoctorFix{ID: ipc.FixRepair} }
 
 // checkSupervisor also returns the version the supervisor answered with, or
 // "" when it did not answer.
-func (s *Control) checkSupervisor(ctx context.Context, l doctorLocal) (ipc.DoctorCheck, string) {
+func checkSupervisor(ctx context.Context, c caller, l doctorLocal) (ipc.DoctorCheck, string) {
 	r := ipc.DoctorCheck{ID: ipc.CheckSupervisor, Group: ipc.GroupServices}
 	up, err := l.running(winsec.SupervisorService)
 	switch {
@@ -72,7 +87,7 @@ func (s *Control) checkSupervisor(ctx context.Context, l doctorLocal) (ipc.Docto
 	ctx, cancel := context.WithTimeout(ctx, doctorPing)
 	defer cancel()
 	var st ipc.StatusResult
-	if err := s.c.Call(ctx, ipc.MethodStatus, ipc.None{}, &st); err != nil {
+	if err := c.Call(ctx, ipc.MethodStatus, ipc.None{}, &st); err != nil {
 		r.State, r.Reason, r.Fix = ipc.DoctorProblem, ipc.ReasonNoAnswer, repairFix()
 		return r, ""
 	}

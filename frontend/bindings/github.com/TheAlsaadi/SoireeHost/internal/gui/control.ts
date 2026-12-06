@@ -70,9 +70,12 @@ export function ConfirmImport(confirmation: string): $CancellablePromise<ipc$0.C
 /**
  * DoctorLocal runs the checks that belong to the control panel: whether the
  * supervisor service runs and answers (svc.supervisor), which must work when
- * it does not, and the three services' configuration (svc.identity), which
- * interactive users may read and the supervisor may not. Both only read, as
- * the signed-in user, without elevation (S-76).
+ * it does not; the three services' configuration (svc.identity), which
+ * interactive users may read and the supervisor may not; and what an
+ * unfinished update left (upd.unfinished, EN-32), from the program folder
+ * and the Settings > Apps entry, which setup owns and the supervisor cannot
+ * name (setup imports it). All only read, as the signed-in user, without
+ * elevation (S-76).
  */
 export function DoctorLocal(): $CancellablePromise<ipc$0.DoctorCheck[]> {
     return $Call.ByID(4114291651).then(($result: any) => {
