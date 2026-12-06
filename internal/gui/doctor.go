@@ -62,37 +62,41 @@ func DoctorLocalAt(ctx context.Context, c caller, exe string) []ipc.DoctorCheck 
 }
 
 func runDoctorLocal(ctx context.Context, c caller, l doctorLocal) []ipc.DoctorCheck {
-	sup, running := checkSupervisor(ctx, c, l)
-	return []ipc.DoctorCheck{sup, checkIdentity(l), checkUnfinished(l, running, time.Now())}
+	sup, st := checkSupervisor(ctx, c, l)
+	out := []ipc.DoctorCheck{sup, checkIdentity(l)}
+	if r, ok := checkUnfinished(l, st, time.Now()); ok {
+		out = append(out, r)
+	}
+	return out
 }
 
 func repairFix() *ipc.DoctorFix { return &ipc.DoctorFix{ID: ipc.FixRepair} }
 
-// checkSupervisor also returns the version the supervisor answered with, or
-// "" when it did not answer.
-func checkSupervisor(ctx context.Context, c caller, l doctorLocal) (ipc.DoctorCheck, string) {
+// checkSupervisor also returns the supervisor's status, or nil when it did
+// not answer.
+func checkSupervisor(ctx context.Context, c caller, l doctorLocal) (ipc.DoctorCheck, *ipc.StatusResult) {
 	r := ipc.DoctorCheck{ID: ipc.CheckSupervisor, Group: ipc.GroupServices}
 	up, err := l.running(winsec.SupervisorService)
 	switch {
 	case errors.Is(err, svccheck.ErrNotInstalled):
 		r.State, r.Reason = ipc.DoctorProblem, ipc.ReasonMissing
-		return r, ""
+		return r, nil
 	case err != nil:
 		r.State, r.Reason = ipc.DoctorUnknown, ipc.ReasonUnreadable
-		return r, ""
+		return r, nil
 	case !up:
 		r.State, r.Reason, r.Fix = ipc.DoctorProblem, ipc.ReasonNotRunning, repairFix()
-		return r, ""
+		return r, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, doctorPing)
 	defer cancel()
 	var st ipc.StatusResult
 	if err := c.Call(ctx, ipc.MethodStatus, ipc.None{}, &st); err != nil {
 		r.State, r.Reason, r.Fix = ipc.DoctorProblem, ipc.ReasonNoAnswer, repairFix()
-		return r, ""
+		return r, nil
 	}
 	r.State, r.Reason = ipc.DoctorOK, ipc.ReasonOK
-	return r, st.Version
+	return r, &st
 }
 
 // checkUnfinished reports an update that did not finish (EN-32): setup's
@@ -101,16 +105,24 @@ func checkSupervisor(ctx context.Context, c caller, l doctorLocal) (ipc.DoctorCh
 // supervisor's. Repair finishes or undoes the update, removes the files and
 // writes the entry again. A journal that is still changing is an update
 // that runs now, a Note with no fix; the versions differ while it runs, so
-// they are compared only when there is no journal. running is the
-// supervisor's version, "" when it did not answer.
-func checkUnfinished(l doctorLocal, running string, now time.Time) ipc.DoctorCheck {
+// they are compared only when there is no journal. st is the supervisor's
+// status, nil when it did not answer.
+//
+// A stopped update the supervisor already reports (upd.health,
+// "interrupted") gives no result here, so one cause is one Problem with one
+// Repair button; ok is false then.
+func checkUnfinished(l doctorLocal, st *ipc.StatusResult, now time.Time) (_ ipc.DoctorCheck, ok bool) {
 	r := ipc.DoctorCheck{ID: ipc.CheckUnfinished, Group: ipc.GroupUpdates}
-	set := func(state, reason string, fix bool) ipc.DoctorCheck {
+	set := func(state, reason string, fix bool) (ipc.DoctorCheck, bool) {
 		r.State, r.Reason = state, reason
 		if fix {
 			r.Fix = repairFix()
 		}
-		return r
+		return r, true
+	}
+	running := ""
+	if st != nil {
+		running = st.Version
 	}
 	exe, err := l.exe()
 	if err != nil {
@@ -123,6 +135,8 @@ func checkUnfinished(l doctorLocal, running string, now time.Time) ipc.DoctorChe
 		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
 	case u.Journal && !u.Stalled:
 		return set(ipc.DoctorNote, ipc.ReasonUpdating, false)
+	case u.Journal && st != nil && st.Update.State == ipc.UpdateInterrupted:
+		return r, false
 	case u.Journal:
 		return set(ipc.DoctorProblem, ipc.ReasonJournal, true)
 	case u.Files > 0:

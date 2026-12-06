@@ -158,8 +158,12 @@ func TestDoctorUnfinished(t *testing.T) {
 			if tc.local != nil {
 				tc.local(&l)
 			}
-			r := checkUnfinished(l, tc.running, now)
-			if r.ID != ipc.CheckUnfinished || r.Group != ipc.GroupUpdates || r.State != tc.state || r.Reason != tc.reason {
+			var st *ipc.StatusResult
+			if tc.running != "" {
+				st = &ipc.StatusResult{Version: tc.running}
+			}
+			r, ok := checkUnfinished(l, st, now)
+			if !ok || r.ID != ipc.CheckUnfinished || r.Group != ipc.GroupUpdates || r.State != tc.state || r.Reason != tc.reason {
 				t.Fatalf("%+v", r)
 			}
 			if len(r.Params) != len(tc.params) {
@@ -175,6 +179,29 @@ func TestDoctorUnfinished(t *testing.T) {
 				t.Fatalf("fix %+v", r.Fix)
 			}
 		})
+	}
+}
+
+// A stopped update the supervisor already reports as interrupted
+// (upd.health) gives no second result here: one cause, one Problem.
+func TestDoctorUnfinishedDefersToUpdateHealth(t *testing.T) {
+	l := okLocal()
+	stalled := setup.UpdateLeftovers{Journal: true, Stalled: true, Files: 1}
+	l.leftovers = func(string, time.Time) (setup.UpdateLeftovers, error) { return stalled, nil }
+	st := &ipc.StatusResult{Version: testVersion, Update: ipc.UpdateStatus{State: ipc.UpdateInterrupted}}
+	if r, ok := checkUnfinished(l, st, time.Now()); ok {
+		t.Fatalf("a second result for an update upd.health reports: %+v", r)
+	}
+	c := NewControl(&fakeSupervisor{answer: func(string, any) (any, error) { return *st, nil }})
+	c.doctor = l
+	for _, r := range c.DoctorLocal(t.Context()) {
+		if r.ID == ipc.CheckUnfinished {
+			t.Fatalf("DoctorLocal kept the row: %+v", r)
+		}
+	}
+	// the supervisor does not report it (it did not answer): the row stays
+	if r, ok := checkUnfinished(l, nil, time.Now()); !ok || r.Reason != ipc.ReasonJournal {
+		t.Fatalf("%+v %v", r, ok)
 	}
 }
 
