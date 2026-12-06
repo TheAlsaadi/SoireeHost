@@ -2,6 +2,7 @@ package svccheck
 
 import (
 	"errors"
+	"regexp"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -156,14 +157,22 @@ func denyACE(t byte) bool {
 	return t == windows.ACCESS_DENIED_ACE_TYPE || t == 0x6 || t == 0xA || t == 0xC
 }
 
-// CanonDACL turns an SDDL access list into the form GetSecurityInfo reports.
+// CanonDACL turns an SDDL access list into the form GetSecurityInfo reports,
+// without the list's protected and auto-inherit flags (P, AI, AR). A service
+// inherits nothing, so they change nothing, and setup applies the list
+// without them: the worker services read back as "D:(...)" although
+// WorkerServiceSDDL says "D:P(...)" (installed-system test, 6 Dec 2026).
+// The entries themselves, their order and NO_ACCESS_CONTROL are kept.
 func CanonDACL(sddl string) (string, error) {
 	sd, err := windows.SecurityDescriptorFromString(sddl)
 	if err != nil {
 		return "", err
 	}
-	return sd.String(), nil
+	return daclFlags.ReplaceAllString(sd.String(), "D:"), nil
 }
+
+// daclFlags matches the access list's inheritance flags after "D:".
+var daclFlags = regexp.MustCompile(`^D:(?:P|AI|AR)+`)
 
 // Running reports whether a service is running. It needs only
 // SERVICE_QUERY_STATUS, which interactive users have on every service.

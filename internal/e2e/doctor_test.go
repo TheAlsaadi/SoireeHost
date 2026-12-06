@@ -135,6 +135,13 @@ func TestDoctorCleanInstall(t *testing.T) {
 	waitAllRunning(t)
 	all := doctorAll(t, control(t))
 	wantOK(t, all, firewallOn(t), systemChecks...)
+	if r := doctorCheck(t, all, ipc.CheckIdentity); r.State != ipc.DoctorOK {
+		// what the service manager reports, beside what setup applies
+		for _, w := range svccheck.Expected() {
+			g, err := svccheck.Read(w.Name)
+			t.Logf("%s: descriptor %q (setup applies %q), err %v", w.Name, g.DACL, w.DACL, err)
+		}
+	}
 	for _, r := range all {
 		if r.State == ipc.DoctorUnknown && r.Group != ipc.GroupSites && r.Group != ipc.GroupProtection {
 			t.Errorf("%s could not check (%s) on a clean install", r.ID, r.Reason)

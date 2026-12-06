@@ -359,6 +359,12 @@ Choices made at build time:
 - **`TestDoctorSupervisorStopped`:** the panel's own check reports a stopped supervisor with Repair.
 - **`TestDoctorMakesNoOutsideConnection`:** a Windows network trace during a Doctor run records no send outside loopback from the supervisor (`doctor.run`) or from the panel's checks. It does record the test's own loopback send, which shows the capture works (S-76).
 
+**First run** (CI run 47652905331, 6 Dec 2026): every check passed on the real install except `svc.identity`. That includes `fw.block_rules`, read by the supervisor's restricted account, and the network trace passed too. `svc.identity` reported both worker services' descriptor as different:
+
+- Setup applies `WorkerServiceSDDL` with `DACL_SECURITY_INFORMATION` only, so the access list reads back as `D:(...)`. The comparison expected the `D:P(...)` it was given.
+- The protected and auto-inherit flags change nothing on a service, which inherits nothing. The comparison now drops them on both sides and keeps the entries and their order (`TestCompare`).
+- On failure, the clean-install test logs each service's real descriptor.
+
 The panel's checks run in the tests through `gui.DoctorLocalAt`, which takes the installed program's path. It is a package function, not a `Control` method, so Wails does not bind it, and no panel call takes a path (S-31).
 
 ### Reviews (6 Dec 2026)
@@ -370,3 +376,7 @@ The panel's checks run in the tests through `gui.DoctorLocalAt`, which takes the
 - the clean-install test now only logs a per-site check that could not finish on a slow runner.
 
 **`differential-review`** found nothing at Medium or above. Its one Low point: `installedVersion` now checks the registry error itself.
+
+### The screen (6 Dec 2026)
+
+After the merge, the rail carries the new logo and Updates has the EN-32 row. The owner approved the screen from the fake-mode screenshots in `docs/design/doctor-1-1/` ("Approve", 6 Dec 2026, relayed by the orchestrator session).
