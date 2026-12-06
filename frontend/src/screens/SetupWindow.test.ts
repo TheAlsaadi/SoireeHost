@@ -3,6 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import SetupWindow from "./SetupWindow.svelte";
+import { readFileSync } from "node:fs";
 import { setApi, type Api, type SetupAction, type gui } from "../lib/api";
 import { updateLine } from "../lib/setup";
 import { t } from "../lib/i18n";
@@ -66,6 +67,19 @@ describe("setup windows (ADR-0010)", () => {
     cmp = mount(SetupWindow, { target, props: { info } });
     flushSync();
   };
+
+  it("moves focus to the heading, which shows no focus ring (EN-35)", () => {
+    show({ mode: "other_copy", installed_version: "1.0.1", this_version: "1.0.2", newer: true });
+    // a screen reader starts at the heading
+    const h = target.querySelector("h1");
+    expect(h?.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(h);
+    // the ring is switched off for such headings only, not for controls
+    const appCss = readFileSync("src/styles/app.css", "utf8");
+    const rule = /h1\[tabindex="-1"\]:focus-visible[^{]*\{([^}]*)\}/.exec(appCss);
+    expect(rule?.[1]).toMatch(/outline:\s*none/);
+    expect(appCss).toMatch(/^:focus-visible\s*\{[^}]*outline:\s*var\(--focus-width\)/m);
+  });
 
   it("lists every change before installing, and installs only on the button", async () => {
     show({ mode: "not_installed", installed_version: "", this_version: "1.3.0", newer: true });
