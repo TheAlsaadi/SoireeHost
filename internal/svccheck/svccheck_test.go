@@ -3,6 +3,7 @@ package svccheck
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf16"
 
@@ -42,6 +43,21 @@ func TestCompare(t *testing.T) {
 		}
 	}
 	w := ws[1]
+	// setup applies the list without the protected flag, so a real worker
+	// service reads back as "D:(...)" (installed-system test, 6 Dec 2026)
+	unprotected := good(w, exe)
+	unprotected.DACL = strings.Replace(w.DACL, "D:P(", "D:(", 1)
+	if f := Compare(w, exe, unprotected, CanonDACL); f != "" {
+		t.Fatalf("the worker descriptor as setup applies it differs in %s", f)
+	}
+	// but an extra entry still differs, protected or not
+	for _, extra := range []string{w.DACL, unprotected.DACL} {
+		g := good(w, exe)
+		g.DACL = extra + "(A;;RPWP;;;BU)"
+		if f := Compare(w, exe, g, CanonDACL); f != FieldDACL {
+			t.Fatalf("an extra entry passed: %q", f)
+		}
+	}
 	tests := []struct {
 		field string
 		bend  func(*Got)

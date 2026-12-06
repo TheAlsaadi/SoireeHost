@@ -83,7 +83,8 @@ func Compare(w Want, exe string, g Got, canonDACL func(string) (string, error)) 
 	}
 	if w.DACL != "" {
 		want, err := canonDACL(w.DACL)
-		if err != nil || want != g.DACL {
+		got, gerr := canonDACL(g.DACL)
+		if err != nil || gerr != nil || want != got {
 			return FieldDACL
 		}
 	} else if !onlyAdminsChange(g.DACL) {
