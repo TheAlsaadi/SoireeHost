@@ -196,5 +196,39 @@ export function fakeApi(): Api {
     },
     openInstalled: async () => {},
     closeSetup: async () => {},
+    doctorLocal: async () => [
+      { id: "svc.supervisor", group: "services", state: "ok", reason: "ok" },
+      { id: "svc.identity", group: "services", state: "ok", reason: "ok" },
+      { id: "upd.unfinished", group: "updates", state: "problem", reason: "leftover", params: { count: "2" }, fix: { id: "repair" } },
+    ],
+    doctorRun: async () => ({
+      started: new Date().toISOString(),
+      duration_ms: 12,
+      // a realistic mix for the owner's screen review: OK, Note, Problem and
+      // Could not check
+      checks: [
+        { id: "svc.workers", group: "services", state: "ok", reason: "ok", params: { role: "web" } },
+        { id: "svc.workers", group: "services", state: "ok", reason: "ok", params: { role: "tunnel" } },
+        { id: "fs.acl", group: "folders", state: "ok", reason: "ok" },
+        { id: "fs.binaries", group: "folders", state: "ok", reason: "ok" },
+        { id: "fw.block_rules", group: "firewall", state: "problem", reason: "missing", params: { rule: "SoireeHost block inbound cloudflared.exe" }, fix: { id: "repair" } },
+        { id: "tun.state", group: "tunnel", state: "ok", reason: "ok" },
+        { id: "tun.offline", group: "tunnel", state: "ok", reason: "ok" },
+        { id: "site.health", group: "sites", state: "ok", reason: "ok", params: { site: "recipes", name: "Recipe notes" } },
+        { id: "site.health", group: "sites", state: "problem", reason: "port_closed", params: { site: "budget", name: "Budget tracker", port: "3000" }, fix: { id: "open_site", site_id: "budget" } },
+        { id: "site.health", group: "sites", state: "ok", reason: "ok", params: { site: "notes-api", name: "Notes API", port: "8000" } },
+        { id: "site.exposure", group: "sites", state: "unknown", reason: "timeout", params: { site: "recipes", name: "Recipe notes" } },
+        { id: "prot.waf", group: "protection", state: "ok", reason: "ok", params: { site: "recipes", name: "Recipe notes" } },
+        { id: "prot.waf", group: "protection", state: "ok", reason: "ok", params: { site: "budget", name: "Budget tracker" } },
+        { id: "prot.waf", group: "protection", state: "note", reason: "detect", params: { site: "notes-api", name: "Notes API" }, fix: { id: "turn_on_blocking", method: "site.put", site_id: "notes-api" } },
+        { id: "prot.own_traffic", group: "protection", state: "ok", reason: "ok" },
+        { id: "prot.weakened", group: "protection", state: "ok", reason: "ok" },
+        { id: "upd.health", group: "updates", state: "note", reason: "off", fix: { id: "turn_on_updates", method: "update.set_check" } },
+        { id: "audit.chain", group: "records", state: "ok", reason: "ok" },
+        { id: "cfg.valid", group: "records", state: "ok", reason: "ok" },
+        { id: "sys.disk", group: "system", state: "ok", reason: "ok", params: { free_mb: "48213" } },
+        { id: "sys.outbound", group: "system", state: "ok", reason: "listed" },
+      ],
+    }),
   };
 }

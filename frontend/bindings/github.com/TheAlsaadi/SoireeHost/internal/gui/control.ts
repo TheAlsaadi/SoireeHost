@@ -68,6 +68,31 @@ export function ConfirmImport(confirmation: string): $CancellablePromise<ipc$0.C
 }
 
 /**
+ * DoctorLocal runs the checks that belong to the control panel: whether the
+ * supervisor service runs and answers (svc.supervisor), which must work when
+ * it does not; the three services' configuration (svc.identity), which
+ * interactive users may read and the supervisor may not; and what an
+ * unfinished update left (upd.unfinished, EN-32), from the program folder
+ * and the Settings > Apps entry, which setup owns and the supervisor cannot
+ * name (setup imports it). All only read, as the signed-in user, without
+ * elevation (S-76).
+ */
+export function DoctorLocal(): $CancellablePromise<ipc$0.DoctorCheck[]> {
+    return $Call.ByID(4114291651).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
+ * DoctorRun runs the supervisor's Doctor checks (ADR-0012). It is a read.
+ */
+export function DoctorRun(): $CancellablePromise<ipc$0.DoctorResult> {
+    return $Call.ByID(3715219581).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
+/**
  * ExportConfig returns the settings as indented JSON for the UI to offer as
  * a file. They never hold a secret (S-40).
  */
@@ -80,7 +105,7 @@ export function ExportConfig(): $CancellablePromise<string> {
  */
 export function FirewallEvents(p: ipc$0.FirewallEventsParams): $CancellablePromise<ipc$0.FirewallEventsResult> {
     return $Call.ByID(989631430, p).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType7($result);
     });
 }
 
@@ -89,7 +114,7 @@ export function FirewallEvents(p: ipc$0.FirewallEventsParams): $CancellablePromi
  */
 export function History(): $CancellablePromise<ipc$0.HistoryResult> {
     return $Call.ByID(2180396597).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType8($result);
     });
 }
 
@@ -132,7 +157,7 @@ export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> 
  */
 export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(3630955310).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType9($result);
     });
 }
 
@@ -151,7 +176,7 @@ export function Rollback(revision: number, confirmation: string): $CancellablePr
  */
 export function SecretStatus(): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(863385469).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType9($result);
     });
 }
 
@@ -180,7 +205,7 @@ export function SetSiteEnabled(id: string, enabled: boolean, confirmation: strin
  */
 export function SetTunnelToken(value: string, confirmation: string): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(357931848, value, confirmation).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType9($result);
     });
 }
 
@@ -208,7 +233,7 @@ export function StartQuickShare(id: string): $CancellablePromise<ipc$0.ConfigRes
  */
 export function Status(): $CancellablePromise<ipc$0.StatusResult> {
     return $Call.ByID(2317799613).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType10($result);
     });
 }
 
@@ -226,7 +251,10 @@ const $$createType0 = ipc$0.AccessListResult.createFrom;
 const $$createType1 = ipc$0.AuditListResult.createFrom;
 const $$createType2 = ipc$0.UpdateStatus.createFrom;
 const $$createType3 = ipc$0.ConfigResult.createFrom;
-const $$createType4 = ipc$0.FirewallEventsResult.createFrom;
-const $$createType5 = ipc$0.HistoryResult.createFrom;
-const $$createType6 = ipc$0.SecretStatusResult.createFrom;
-const $$createType7 = ipc$0.StatusResult.createFrom;
+const $$createType4 = ipc$0.DoctorCheck.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = ipc$0.DoctorResult.createFrom;
+const $$createType7 = ipc$0.FirewallEventsResult.createFrom;
+const $$createType8 = ipc$0.HistoryResult.createFrom;
+const $$createType9 = ipc$0.SecretStatusResult.createFrom;
+const $$createType10 = ipc$0.StatusResult.createFrom;

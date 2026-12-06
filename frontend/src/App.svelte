@@ -8,6 +8,7 @@
   import Activity from "./screens/Activity.svelte";
   import Security from "./screens/Security.svelte";
   import Backups from "./screens/Backups.svelte";
+  import Doctor from "./screens/Doctor.svelte";
   import Settings from "./screens/Settings.svelte";
   import FirstRun from "./screens/FirstRun.svelte";
   import SetupWindow from "./screens/SetupWindow.svelte";
@@ -17,6 +18,8 @@
   import { blockNonFileDrop } from "./lib/navlock";
 
   let screen = $state<Screen>("sites");
+  // the site a screen opens on when another screen sends the user there
+  let focusSite = $state("");
   let firstRunDone = $state(false);
   // First run sent the user to Settings to set a tunnel token (EN-4); the
   // first-run screen stays mounted, hidden, so nothing typed is lost.
@@ -71,8 +74,9 @@
     };
   });
 
-  function go(s: Screen) {
+  function go(s: Screen, siteId = "") {
     screen = s;
+    focusSite = siteId;
   }
 </script>
 
@@ -89,11 +93,13 @@
           <Settings onreturn={() => (firstRunParked = false)} />
         {/if}
       {:else if screen === "sites"}
-        <Sites bind:droppedFolder={dropped} />
+        <Sites bind:droppedFolder={dropped} initialSite={focusSite} />
       {:else if screen === "activity"}
-        <Activity />
+        <Activity initialSite={focusSite} />
       {:else if screen === "security"}
         <Security {go} />
+      {:else if screen === "doctor"}
+        <Doctor {go} />
       {:else if screen === "backups"}
         <Backups />
       {:else}

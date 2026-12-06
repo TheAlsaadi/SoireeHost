@@ -19,7 +19,7 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 
 | Order | Item | ADR | State |
 | --- | --- | --- | --- |
-| 1 | Doctor | 0012 | Built, in draft pull request 56 |
+| 1 | Doctor | 0012 | Built, with EN-32, in pull request 56: release 1.1 |
 | 2 | MCP server | 0011 | Built, in draft pull request 58 |
 | 3 | Tailscale Funnel | 0013 | **The next build**; see the upstream issue below |
 | 4 | Notifications | 0014 | Design; toast spike passed 29 Nov 2026 (`build/spikes/toast/`); amendment to section 6 (shortcut and in-process click handler) accepted by the owner |
@@ -27,7 +27,9 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 | 6 | Scheduled backups | 0016 | Design |
 | 7 | App runner | 0017 | Design |
 
-- **Doctor (56):** `code-review` at `high` and a security review done, CI green, and the screen approved by the owner on 29 Nov 2026 (the pull request's text, written before the approval, still lists it as awaiting). Left, from its description: installed-system tests (tag `e2e`) with the no-outbound capture, and the owner's VM check.
+- **Doctor (56), for 1.1:**
+  - Done (6 Dec 2026): merged with `main`; EN-32 added; installed-system tests with the no-outbound trace; `code-review` (high) and `differential-review` with their fixes.
+  - Left: the owner's confirmation of the screen after the merge, and the owner's VM check (steps in the pull request).
 - **MCP server (58):** all seven slices built (stdio role, fourth pipe with allow-list, summary-only read tools, audited reduce tools, approval requests in the panel, the off-by-default switch, docs), `differential-review` done, CI green including isolation (run 46225014815). Left, from its description: the VM check that setup turns MCP off, and a test with a real AI app against an installed copy.
 - **Merge order:** 56, then 58. `v1.0.0` is released, so they may go in once each is based on `main`, up to date and green. Do not merge them before the 1.0.1 fixes unless the owner says so.
 - **Funnel:** ADR-0013 needs an issue on `tailscale/tailscale` about where certificate keys are stored. Existing issue [#4597](https://github.com/tailscale/tailscale/issues/4597) covers it, so the draft is a comment for it: `docs/upstream/tailscale-cert-key-storage.md`. Tailscale issue drafted; the owner posts it. It is a public post: get the owner's go-ahead first.

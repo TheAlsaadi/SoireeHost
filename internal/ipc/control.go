@@ -395,6 +395,7 @@ var paramTypes = map[string]func() any{
 	MethodConfigImport:    func() any { return &ConfigImportParams{} },
 	MethodUpdateCheck:     func() any { return &None{} },
 	MethodUpdateSetCheck:  func() any { return &UpdateSetCheckParams{} },
+	MethodDoctorRun:       func() any { return &None{} },
 }
 
 // Methods lists every control method.

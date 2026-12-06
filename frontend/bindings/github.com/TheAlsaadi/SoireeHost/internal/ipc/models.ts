@@ -264,6 +264,119 @@ export class ConfigResult {
 }
 
 /**
+ * DoctorCheck is one check's result: closed-set codes and a few named,
+ * bounded parameters. The supervisor writes no sentences into it (S-78).
+ */
+export class DoctorCheck {
+    "id": string;
+    "group": string;
+    "state": string;
+    "reason": string;
+    "params"?: { [_ in string]?: string };
+    "fix"?: DoctorFix | null;
+
+    /** Creates a new DoctorCheck instance. */
+    constructor($$source: Partial<DoctorCheck> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("group" in $$source)) {
+            this["group"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DoctorCheck instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DoctorCheck {
+        const $$createField4_0 = $$createType11;
+        const $$createField5_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("params" in $$parsedSource) {
+            $$parsedSource["params"] = $$createField4_0($$parsedSource["params"]);
+        }
+        if ("fix" in $$parsedSource) {
+            $$parsedSource["fix"] = $$createField5_0($$parsedSource["fix"]);
+        }
+        return new DoctorCheck($$parsedSource as Partial<DoctorCheck>);
+    }
+}
+
+/**
+ * DoctorFix names a result's fix: an id from DoctorFixMethods, the method it
+ * calls, and the site it applies to. The parameters of the call follow from
+ * the id (FixStopServing is site.set_enabled with this site and enabled
+ * false, and so on), so a result cannot carry other parameters.
+ */
+export class DoctorFix {
+    "id": string;
+    "method"?: string;
+    "site_id"?: string;
+    "rule_id"?: number;
+
+    /** Creates a new DoctorFix instance. */
+    constructor($$source: Partial<DoctorFix> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DoctorFix instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DoctorFix {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DoctorFix($$parsedSource as Partial<DoctorFix>);
+    }
+}
+
+/**
+ * DoctorResult is doctor.run's answer.
+ */
+export class DoctorResult {
+    "checks": DoctorCheck[];
+    "started": string;
+    "duration_ms": number;
+
+    /** Creates a new DoctorResult instance. */
+    constructor($$source: Partial<DoctorResult> = {}) {
+        if (!("checks" in $$source)) {
+            this["checks"] = [];
+        }
+        if (!("started" in $$source)) {
+            this["started"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("duration_ms" in $$source)) {
+            this["duration_ms"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DoctorResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DoctorResult {
+        const $$createField0_0 = $$createType15;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("checks" in $$parsedSource) {
+            $$parsedSource["checks"] = $$createField0_0($$parsedSource["checks"]);
+        }
+        return new DoctorResult($$parsedSource as Partial<DoctorResult>);
+    }
+}
+
+/**
  * FirewallEventsParams pages through the firewall events: one site's (all
  * sites' if empty), older than Before (newest if zero), at most Limit
  * (1 to MaxFirewallPage; zero means 100).
@@ -324,7 +437,7 @@ export class FirewallEventsResult {
      * Creates a new FirewallEventsResult instance from a string or object.
      */
     static createFrom($$source: any = {}): FirewallEventsResult {
-        const $$createField0_0 = $$createType12;
+        const $$createField0_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("events" in $$parsedSource) {
             $$parsedSource["events"] = $$createField0_0($$parsedSource["events"]);
@@ -357,7 +470,7 @@ export class FirewallMatch {
      * Creates a new FirewallMatch instance from a string or object.
      */
     static createFrom($$source: any = {}): FirewallMatch {
-        const $$createField1_0 = $$createType14;
+        const $$createField1_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
@@ -389,7 +502,7 @@ export class HistoryResult {
      * Creates a new HistoryResult instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryResult {
-        const $$createField0_0 = $$createType16;
+        const $$createField0_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("revisions" in $$parsedSource) {
             $$parsedSource["revisions"] = $$createField0_0($$parsedSource["revisions"]);
@@ -447,7 +560,7 @@ export class SecretStatusResult {
      * Creates a new SecretStatusResult instance from a string or object.
      */
     static createFrom($$source: any = {}): SecretStatusResult {
-        const $$createField0_0 = $$createType18;
+        const $$createField0_0 = $$createType23;
         const $$createField1_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("secrets" in $$parsedSource) {
@@ -509,10 +622,10 @@ export class StatusResult {
      * Creates a new StatusResult instance from a string or object.
      */
     static createFrom($$source: any = {}): StatusResult {
-        const $$createField3_0 = $$createType20;
+        const $$createField3_0 = $$createType25;
         const $$createField4_0 = $$createType8;
-        const $$createField8_0 = $$createType21;
-        const $$createField9_0 = $$createType22;
+        const $$createField8_0 = $$createType26;
+        const $$createField9_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("workers" in $$parsedSource) {
             $$parsedSource["workers"] = $$createField3_0($$parsedSource["workers"]);
@@ -592,7 +705,7 @@ export class TunnelStatus {
      * Creates a new TunnelStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): TunnelStatus {
-        const $$createField4_0 = $$createType24;
+        const $$createField4_0 = $$createType29;
         const $$createField5_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tunnels" in $$parsedSource) {
@@ -737,17 +850,22 @@ const $$createType7 = config$0.Config.createFrom;
 const $$createType8 = $Create.Array($Create.Any);
 const $$createType9 = sitecheck$0.ExposureReport.createFrom;
 const $$createType10 = $Create.Nullable($$createType9);
-const $$createType11 = fwevent$0.Event.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = fwevent$0.Rule.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = config$0.Record.createFrom;
-const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = SecretStatus.createFrom;
-const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = WorkerStatus.createFrom;
-const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = TunnelStatus.createFrom;
-const $$createType22 = UpdateStatus.createFrom;
-const $$createType23 = TunnelView.createFrom;
-const $$createType24 = $Create.Array($$createType23);
+const $$createType11 = $Create.Map($Create.Any, $Create.Any);
+const $$createType12 = DoctorFix.createFrom;
+const $$createType13 = $Create.Nullable($$createType12);
+const $$createType14 = DoctorCheck.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = fwevent$0.Event.createFrom;
+const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = fwevent$0.Rule.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = config$0.Record.createFrom;
+const $$createType21 = $Create.Array($$createType20);
+const $$createType22 = SecretStatus.createFrom;
+const $$createType23 = $Create.Array($$createType22);
+const $$createType24 = WorkerStatus.createFrom;
+const $$createType25 = $Create.Array($$createType24);
+const $$createType26 = TunnelStatus.createFrom;
+const $$createType27 = UpdateStatus.createFrom;
+const $$createType28 = TunnelView.createFrom;
+const $$createType29 = $Create.Array($$createType28);

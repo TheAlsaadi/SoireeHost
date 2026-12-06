@@ -32,7 +32,7 @@ func readFile(t *testing.T, p string) string {
 func TestRestoreFilesChecksKeptCopy(t *testing.T) {
 	l := Layout{ProgramDir: t.TempDir()}
 	writeFile(t, l.Exe(), "running")
-	writeFile(t, l.Exe()+prevSuffix, "version before last")
+	writeFile(t, l.Exe()+PreviousSuffix, "version before last")
 	writeFile(t, l.Cloudflared(), "cf")
 	running, err := fileHash(l.Exe())
 	if err != nil {
@@ -41,17 +41,17 @@ func TestRestoreFilesChecksKeptCopy(t *testing.T) {
 	if err := restoreFiles(l, running); err == nil {
 		t.Fatal("a stale kept copy was accepted")
 	}
-	if readFile(t, l.Exe()) != "running" || readFile(t, l.Exe()+prevSuffix) != "version before last" || readFile(t, l.Cloudflared()) != "cf" {
+	if readFile(t, l.Exe()) != "running" || readFile(t, l.Exe()+PreviousSuffix) != "version before last" || readFile(t, l.Cloudflared()) != "cf" {
 		t.Fatal("files moved although the kept copy was not this update's")
 	}
 
 	// the kept copy is the version that was running: it goes back
-	writeFile(t, l.Exe()+prevSuffix, "running")
+	writeFile(t, l.Exe()+PreviousSuffix, "running")
 	writeFile(t, l.Exe(), "new")
 	if err := restoreFiles(l, running); err != nil {
 		t.Fatal(err)
 	}
-	if readFile(t, l.Exe()) != "running" || readFile(t, l.Exe()+prevSuffix) != "<missing>" {
+	if readFile(t, l.Exe()) != "running" || readFile(t, l.Exe()+PreviousSuffix) != "<missing>" {
 		t.Fatalf("not restored: %q", readFile(t, l.Exe()))
 	}
 }
@@ -61,7 +61,7 @@ func TestRestoreFilesChecksKeptCopy(t *testing.T) {
 func TestRetryRestore(t *testing.T) {
 	l := Layout{ProgramDir: t.TempDir()}
 	writeFile(t, l.Exe(), "new")
-	prev := l.Exe() + prevSuffix
+	prev := l.Exe() + PreviousSuffix
 	writeFile(t, prev, "old")
 	if err := restoreFiles(l, strings.Repeat("0", 64)); err == nil || retryRestore(err) {
 		t.Fatalf("a kept copy of another version: %v", err)
@@ -93,9 +93,9 @@ func TestRetryRestore(t *testing.T) {
 // before the journal is written.
 func TestRemovePreviousFailsOnLockedCopy(t *testing.T) {
 	l := Layout{ProgramDir: t.TempDir()}
-	prev := l.Exe() + prevSuffix
+	prev := l.Exe() + PreviousSuffix
 	writeFile(t, prev, "old")
-	writeFile(t, l.Cloudflared()+prevSuffix, "old cf")
+	writeFile(t, l.Cloudflared()+PreviousSuffix, "old cf")
 	p, err := windows.UTF16PtrFromString(prev)
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestRemovePreviousFailsOnLockedCopy(t *testing.T) {
 	if err := removePrevious(l); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{prev, l.Cloudflared() + prevSuffix} {
+	for _, f := range []string{prev, l.Cloudflared() + PreviousSuffix} {
 		if _, err := os.Stat(f); !os.IsNotExist(err) {
 			t.Fatalf("%s still there", filepath.Base(f))
 		}
@@ -141,9 +141,9 @@ func TestRestoreFilesWaitsForHeldFile(t *testing.T) {
 		return func() { _ = windows.CloseHandle(h) }
 	}
 	l := Layout{ProgramDir: t.TempDir()}
-	writeFile(t, l.Exe()+prevSuffix, "running")
+	writeFile(t, l.Exe()+PreviousSuffix, "running")
 	writeFile(t, l.Exe(), "new")
-	running, err := fileHash(l.Exe() + prevSuffix)
+	running, err := fileHash(l.Exe() + PreviousSuffix)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestRestoreFilesWaitsForHeldFile(t *testing.T) {
 		t.Fatalf("not restored: %q", readFile(t, l.Exe()))
 	}
 
-	writeFile(t, l.Exe()+prevSuffix, "running")
+	writeFile(t, l.Exe()+PreviousSuffix, "running")
 	writeFile(t, l.Exe(), "new")
 	release = hold(l.Exe())
 	defer release()
@@ -172,7 +172,7 @@ func TestRestoreFilesWaitsForHeldFile(t *testing.T) {
 	if time.Since(start) < programMoveWait {
 		t.Fatalf("gave up after %v, before programMoveWait", time.Since(start))
 	}
-	if readFile(t, l.Exe()) != "new" || readFile(t, l.Exe()+prevSuffix) != "running" {
+	if readFile(t, l.Exe()) != "new" || readFile(t, l.Exe()+PreviousSuffix) != "running" {
 		t.Fatal("files changed although the restore failed")
 	}
 }
@@ -189,9 +189,9 @@ func TestRestoreFilesKeepsProgramWhenKeptCopyHeld(t *testing.T) {
 	l := Layout{ProgramDir: t.TempDir()}
 	for _, f := range programFiles(l) {
 		writeFile(t, f, "new "+filepath.Base(f))
-		writeFile(t, f+prevSuffix, "running "+filepath.Base(f))
+		writeFile(t, f+PreviousSuffix, "running "+filepath.Base(f))
 	}
-	running, err := fileHash(l.Exe() + prevSuffix)
+	running, err := fileHash(l.Exe() + PreviousSuffix)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestRestoreFilesKeepsProgramWhenKeptCopyHeld(t *testing.T) {
 	realMove := moveProgram
 	t.Cleanup(func() { moveProgram = realMove })
 	moveProgram = func(src, dst string) error {
-		if strings.HasSuffix(src, prevSuffix) {
+		if strings.HasSuffix(src, PreviousSuffix) {
 			// held with no sharing after the program was moved aside, as a
 			// virus scanner reading the kept copy would hold it
 			p, err := windows.UTF16PtrFromString(src)
@@ -227,12 +227,12 @@ func TestRestoreFilesKeepsProgramWhenKeptCopyHeld(t *testing.T) {
 		if got := readFile(t, f); got != "new "+filepath.Base(f) {
 			t.Fatalf("%s after the failed restore: %q, want the program that was there", filepath.Base(f), got)
 		}
-		if !exists(f + prevSuffix) {
+		if !exists(f + PreviousSuffix) {
 			// still held, so it cannot be read here; it is checked below
-			t.Fatalf("%s is gone after the failed restore", filepath.Base(f)+prevSuffix)
+			t.Fatalf("%s is gone after the failed restore", filepath.Base(f)+PreviousSuffix)
 		}
-		if exists(f + failedSuffix) {
-			t.Fatalf("%s left behind", filepath.Base(f)+failedSuffix)
+		if exists(f + FailedSuffix) {
+			t.Fatalf("%s left behind", filepath.Base(f)+FailedSuffix)
 		}
 	}
 

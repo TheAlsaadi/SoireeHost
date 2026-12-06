@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import StatusMark from "../components/StatusMark.svelte";
   import Switch from "../components/Switch.svelte";
@@ -11,10 +12,11 @@
   import { app, applyConfig, refreshStatus, toastError, withConfirmation } from "../lib/state.svelte";
   import { addressIsTemporary, siteAddress, siteStatus } from "../lib/status";
 
-  let { droppedFolder = $bindable("") }: { droppedFolder?: string } = $props();
+  // initialSite: the site to show first, when another screen sent the user here
+  let { droppedFolder = $bindable(""), initialSite = "" }: { droppedFolder?: string; initialSite?: string } = $props();
 
   const sites = $derived(app.config?.sites ?? []);
-  let selectedId = $state("");
+  let selectedId = $state(untrack(() => initialSite));
   let paneOpen = $state(true);
   let formOpen = $state(false);
   let editing: config.Site | undefined = $state();

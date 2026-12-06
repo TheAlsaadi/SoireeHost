@@ -147,6 +147,8 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
 - Owner decision of 21 Nov 2026: an MCP server for the user's own AI app becomes the second item, right after Doctor. Design proposed in ADR-0011: stdio only, its own pipe with an allow-list the supervisor enforces, off by default, and an AI that can only ask for exposing or weakening changes, which the user approves in the control panel. Security requirements S-37 to S-39 proposed.
 - 28 Nov 2026: design for Doctor, the first item after 1.0, proposed in ADR-0012: fixed checks run by the supervisor through one read-only method, `doctor.run`, plus a check in the control panel for when the supervisor is down. Fixes are existing control calls or Repair, each confirmed as usual (S-32) and audited; no weakening fix, no "fix all", no new elevated surface or outbound connection. Security requirements S-76 to S-78 proposed. Seven owner decisions listed in the ADR; built only after 1.0.0.
 - 28 Nov 2026: the owner accepted all seven Doctor recommendations ("Accept all (Recommended)"): on demand only; fix buttons only for changes that lower exposure or restore a protection; never a weakening fix; nothing in the tray yet; its own Doctor screen between Security and Backups; no shareable report in the first version; S-76 to S-78 added to plan section 5.4 and to `docs/SECURITY_CHECKLIST.md` as planned. ADR-0012 is Accepted; Doctor is built after 1.0.0.
+- 28 Nov 2026: Doctor built ahead of 1.0.0 at the owner's request, as draft pull request 56 on the branch of pull request 45, with no auto-merge; it merges after 45 and after v1.0.0 is released. `doctor.run` (a read in the policy table) and the checks in the supervisor; `svc.supervisor` and `svc.identity` in the control panel (`internal/svccheck`), because only interactive users may read the worker services' configuration; `fw.block_rules` from the firewall's registry rule store, with no process and no dependency; the Doctor screen between Security and Backups. S-76 to S-78 have their tests. Thresholds and the build-time choices are in ADR-0012, "Build-time notes". Left: the owner's approval of the static and wired screen, the installed-system tests, and `code-review` and `security-review` before merging.
+- 29 Nov 2026: `code-review` (high) and `security-review` on pull request 56. The four code-review findings were fixed with tests (ad4e85a), and the security review found nothing at Medium or above; CI green. The owner approved the static Doctor screen ("Approve the screen", 29 Nov 2026), from screenshots of the fake-mode screen in light and dark. Doctor is ready to merge after 45 and after v1.0.0; the installed-system tests run on CI.
 - 28 Nov 2026: MCP server accepted; build after Doctor, after 1.0.0. The owner accepted the split between what the AI may do, what needs approval and what is never offered ("Accept the split"); chose summaries only, with no recent raw requests, because of the prompt-injection risk ("Summaries only"; they could be reconsidered later with a new decision); chose the official Go SDK unless its dependency tree proves not worth it at build time ("Official SDK if lean"); and accepted S-37 to S-39 ("Accept"), now in plan section 5.4 and in `docs/SECURITY_CHECKLIST.md` as planned. ADR-0011 is Accepted.
 - 28 Nov 2026: design for the permanent free address through Tailscale Funnel, the third item after 1.0, proposed in ADR-0013. It adds a `funnel` role under its own service account, which runs `tsnet` v1.106.1 in-process (BSD-3-Clause, 34 modules with Tailscale's feature tags, `govulncheck` clean). Its listener is Funnel-only, there is no UDP and no port mapping, and outbound traffic is TCP 443 only. Bytes go to a dedicated loopback listener in the web worker with a PROXY v2 header, so the firewall, limits and logs still apply. The node state is encrypted with DPAPI, and the certificate files are protected by the folder ACL. The user signs in through a login link (or a one-off auth key), and turning Funnel on is a confirmed weakening. Funnel is free on the Personal plan (non-commercial, beta, unpublished bandwidth cap), and nothing costs money. Security requirements S-79 to S-83 proposed.
 - 28 Nov 2026: Tailscale Funnel accepted; build after 1.0.0. The owner accepted all thirteen ADR-0013 recommendations ("Accept all (Recommended)"), including folder-ACL protection for `tsnet`'s plain certificate and ACME key files as a recorded exception, with an upstream request to Tailscale. S-79 to S-83 are now in plan section 5.1 and in `docs/SECURITY_CHECKLIST.md` as planned post-1.0, and S-42 lists Funnel as a third outbound connection. ADR-0013 is Accepted.
@@ -348,3 +350,31 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - frontend `npm audit`: 0 vulnerabilities;
   - `go test ./...` (run twice): 31 packages passed; the only failure both times was `TestConfigImport` in `internal/supervisor` (the known local port clash in `.claude/worktrees` checkouts, as for 1.0.0 and 1.0.1). CI decides;
   - up to date: Go 1.27.4 (current stable; `go.mod` has no `replace`, `toolchain` or `godebug` line and is unchanged since `v1.0.1`), cloudflared 2026.12.0 and CRS 4.31.0 are the newest releases; the Dependabot, code-scanning and secret-scanning alert lists are empty (GitHub API); `internal/config`, `keys.json` and `MIN_FROM` (`0.1.0`) are unchanged since `v1.0.1`.
+
+## 1.1 (from 6 Dec 2026)
+
+- **Plan (owner, 6 Dec 2026):** the features after 1.0 ship as four smaller releases:
+  - 1.1: Doctor (ADR-0012), the MCP server (ADR-0011) and EN-32;
+  - 1.2: Tailscale Funnel;
+  - 1.3: notifications and password-protected sites;
+  - 1.4: backups and the app runner.
+- **Doctor made ready for 1.1** (6 Dec 2026, pull request 56):
+  - `origin/main` merged into `claude/doctor-build`, by merge rather than rebase because pull request 58 is stacked on it. Only documents conflicted, and the Wails bindings were generated again.
+  - **EN-32:** a new panel-side check, `upd.unfinished`. It uses setup's own names, now exported from `internal/setup`, and reports:
+    - a stopped update;
+    - `.new` or `.failed` program files;
+    - a missing Settings > Apps entry;
+    - an Apps entry naming another version than the running one.
+
+    Each has Repair as its fix. Repair now removes those leftover files. `.previous` files are not reported, because setup keeps them after every update (S-63).
+  - **Installed-system tests** (`internal/e2e/doctor_test.go`, isolation job):
+    - a clean install;
+    - drift found and fixed by `setup repair`;
+    - a stopped supervisor;
+    - a network trace showing a Doctor run opens no connection outside loopback.
+  - **`code-review` (high):** three findings, fixed.
+  - **`differential-review`:** nothing at Medium or above, and one Low hardening.
+  - **First Isolation run** (47652905331): every check was OK on the real install except `svc.identity`. Setup applies the worker services' access list without the protected flag, and the comparison expected it. The flag means nothing on a service, so the comparison now ignores the list's inheritance flags.
+  - **CI green on `9d59f46`** (run 47669378531): the isolation job passes all four Doctor installed-system tests, and every other job passes. S-76 to S-78 in `docs/SECURITY_CHECKLIST.md` name the run.
+  - **Screen:** the owner approved the Doctor screen after the merge, with the new logo in the rail and the EN-32 row ("Approve", 6 Dec 2026; screenshots in `docs/design/doctor-1-1/`). The owner's VM check comes before the 1.1 tag, not before this merge.
+  - Details are in ADR-0012, "For release 1.1". Release notes start in `docs/release-notes/v1.1.0.md` (Unreleased).

@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/TheAlsaadi/SoireeHost/internal/supervisor"
 	"github.com/TheAlsaadi/SoireeHost/internal/tunnel"
 )
 
@@ -85,8 +86,8 @@ func installCloudflared(l Layout) (written bool, err error) {
 // Firewall rule names (S-02). Setup creates only these two inbound block
 // rules and never an allow rule.
 const (
-	firewallRuleSelf        = "SoireeHost block inbound soireehost.exe"
-	firewallRuleCloudflared = "SoireeHost block inbound cloudflared.exe"
+	firewallRuleSelf        = supervisor.FirewallRuleSelf
+	firewallRuleCloudflared = supervisor.FirewallRuleCloudflared
 )
 
 // firewallRules lists each rule with the program it blocks.

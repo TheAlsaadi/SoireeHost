@@ -127,6 +127,21 @@ Open Windows **Settings > Apps > Installed apps**, find SoiréeHost, and choose 
 
 A file that is still in use is removed the next time you restart the PC.
 
+## Doctor
+
+**Doctor** in the left rail checks SoiréeHost from end to end when you open it, and again when you choose **Check again**. It only looks: nothing changes unless you choose a fix.
+
+- Each check says **OK**, **Note** (a choice you made that lowers protection, shown so it is not forgotten), **Problem**, or **Could not check**.
+- A fix is one button that does one thing, such as **Repair**, **Stop serving** or **Turn on blocking**. It first tells you what it will do. Changes that weaken a protection are never offered as a fix: Doctor opens the right setting and you decide there.
+- **Details** shows the technical part, such as a rule number or the service a check is about.
+- Doctor connects nowhere outside this PC. It cannot tell whether your site is reachable from the internet; it checks the tunnel's own connection count instead.
+- Under **Updates**, Doctor also tells you if an update did not finish. This covers three cases:
+  - an update stopped part way;
+  - it left files behind in the program folder;
+  - Settings > Apps shows a different version from the one running.
+
+  **Repair** puts it right. While an update is being installed, Doctor says so and suggests checking again in a few minutes.
+
 ## Troubleshooting
 
 Start with the status line at the top of the window and the site's details. They name most problems.

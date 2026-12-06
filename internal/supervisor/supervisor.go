@@ -128,8 +128,11 @@ type Options struct {
 	// UpdateJournal is apply-update's journal in the program folder
 	// (UpdateJournalName beside soireehost.exe). Status reports an update
 	// as interrupted while one is there and has not changed for
-	// updateStalled (S-63). Empty skips the check, as most tests do.
+	// UpdateStalled (S-63). Empty skips the check, as most tests do.
 	UpdateJournal string
+	// DoctorProbes replace Doctor's readers of Windows state in tests
+	// (ADR-0012); the zero value uses the production readers.
+	DoctorProbes DoctorProbes
 }
 
 // Supervisor is one running supervisor.
@@ -159,6 +162,7 @@ type Supervisor struct {
 
 	conf *confirmations // open confirmation tokens (S-32, SE-27)
 	upd  *updater       // nil when Options.Updates is nil
+	doc  doctorRunner   // doctor.run: one run at a time (ADR-0012)
 }
 
 // New checks the folders (S-22), opens the stores and verifies the audit log.

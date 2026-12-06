@@ -30,6 +30,8 @@ type Control struct {
 
 	mu      sync.Mutex
 	pending *config.Config // an imported file waiting for confirmation
+
+	doctor doctorLocal // the panel's own Doctor readers; zero uses the real ones
 }
 
 // NewControl returns the service over a control client.
