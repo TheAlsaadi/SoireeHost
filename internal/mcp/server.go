@@ -26,9 +26,14 @@ import (
 // MaxMessage bounds one JSON-RPC message, as the control pipe bounds a frame.
 const MaxMessage = 1 << 20
 
-// Protocol versions this server speaks, newest first. A client asking for
-// another gets the newest, as the specification says.
-var protocolVersions = []string{"2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"}
+// Protocol versions this server speaks, newest first: the revisions that
+// open with initialize. A client asking for another gets the newest, as
+// those revisions say. The 2026-07-28 revision has no initialize (each
+// request carries its version, and servers answer server/discover); it is
+// not offered here. A client that speaks both asks server/discover first,
+// gets "method not found" and falls back to initialize, as that revision's
+// backward-compatibility rules require.
+var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
 // JSON-RPC error codes.
 const (

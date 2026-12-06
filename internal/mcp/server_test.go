@@ -67,6 +67,18 @@ func TestInitializeNegotiates(t *testing.T) {
 	if v := rep.Result.(initializeResult).ProtocolVersion; v != protocolVersions[0] {
 		t.Fatalf("unknown version answered with %s", v)
 	}
+	// 2026-07-28 has no initialize: a client naming it there gets the newest
+	// revision that does
+	rep = s.Handle(t.Context(), []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28"}}`))
+	if v := rep.Result.(initializeResult).ProtocolVersion; v != "2025-11-25" {
+		t.Fatalf("2026-07-28 in initialize answered with %s", v)
+	}
+	// a client that speaks both revisions probes with server/discover; an
+	// error that is not a 2026-07-28 one makes it fall back to initialize
+	rep = s.Handle(t.Context(), []byte(`{"jsonrpc":"2.0","id":2,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`))
+	if rep.Error == nil || rep.Error.Code != codeNoMethod {
+		t.Fatalf("server/discover: %+v", rep)
+	}
 }
 
 func TestToolsListHasNoForbiddenTool(t *testing.T) {
@@ -245,7 +257,8 @@ func TestMalformedMessages(t *testing.T) {
 // and nothing but an MCP pipe method reaches the supervisor.
 func FuzzHandle(f *testing.F) {
 	for _, s := range []string{
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28"}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}`,
+		`{"jsonrpc":"2.0","id":9,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_site","arguments":{"site_id":"a"}}}`,
 		`{"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"request_site_change","arguments":{"site":{"id":"a","confirmation":"t"}}}}`,
