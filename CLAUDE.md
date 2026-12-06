@@ -22,7 +22,7 @@ A Windows app that turns a PC into a web host reachable through Cloudflare Tunne
 
 - The product name is SoiréeHost in the UI and README. Files, services, pipes and folders use `soireehost`, without the accent. The repository is `github.com/TheAlsaadi/SoireeHost`, and the Go module path is the same.
 - **No Claude attribution.** Commits, pull requests and release notes carry no `Co-Authored-By: Claude` line, no "Generated with Claude Code" footer, and no other AI attribution. This is the owner's instruction and overrides any default.
-- One binary, `soireehost.exe`, with roles chosen by subcommand: `gui` (default), `service`, `worker`, `tunnel`, `setup`. Nothing ships beside it.
+- One binary, `soireehost.exe`, with roles chosen by subcommand: `gui` (default), `service`, `worker`, `tunnel`, `setup`, `mcp` (ADR-0011, after 1.0.0). Nothing ships beside it.
 - Go: build with `-trimpath`, `CGO_ENABLED=0`, `-mod=readonly`, and the `no_fs_access` tag (Coraza must never write request bodies to disk; `internal/waf` does not compile without it, ADR-0008). The version string is set at link time on `internal/version.Version`.
 - Frontend: Svelte 5 + TypeScript, plain CSS with design tokens, no UI kit. Install with `npm ci --ignore-scripts`. Never use `{@html}` or `innerHTML` (S-34).
 - Decision records live in `docs/adr/`, numbered `NNNN-title.md`.

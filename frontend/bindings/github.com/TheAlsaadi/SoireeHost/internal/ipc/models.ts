@@ -7,6 +7,9 @@ import { Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as json$0 from "../../../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as audit$0 from "../audit/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -153,6 +156,102 @@ export class AccessListResult {
 }
 
 /**
+ * Approval is one request as the control panel lists it. Summary is the
+ * supervisor's own sentence, built from the call's validated fields; the
+ * sentences of what the call weakens come when the user approves (S-32).
+ */
+export class Approval {
+    "id": string;
+    "method": string;
+    "summary": string;
+    "requested_at": string;
+    "expires": string;
+
+    /** Creates a new Approval instance. */
+    constructor($$source: Partial<Approval> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("method" in $$source)) {
+            this["method"] = "";
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("requested_at" in $$source)) {
+            this["requested_at"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("expires" in $$source)) {
+            this["expires"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Approval instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Approval {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Approval($$parsedSource as Partial<Approval>);
+    }
+}
+
+/**
+ * ApprovalDecideResult is the outcome; Result is the approved call's own
+ * result.
+ */
+export class ApprovalDecideResult {
+    "state": string;
+    "result"?: json$0.RawMessage;
+
+    /** Creates a new ApprovalDecideResult instance. */
+    constructor($$source: Partial<ApprovalDecideResult> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ApprovalDecideResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ApprovalDecideResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ApprovalDecideResult($$parsedSource as Partial<ApprovalDecideResult>);
+    }
+}
+
+/**
+ * ApprovalListResult lists the requests that wait.
+ */
+export class ApprovalListResult {
+    "pending": Approval[];
+
+    /** Creates a new ApprovalListResult instance. */
+    constructor($$source: Partial<ApprovalListResult> = {}) {
+        if (!("pending" in $$source)) {
+            this["pending"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ApprovalListResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ApprovalListResult {
+        const $$createField0_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("pending" in $$parsedSource) {
+            $$parsedSource["pending"] = $$createField0_0($$parsedSource["pending"]);
+        }
+        return new ApprovalListResult($$parsedSource as Partial<ApprovalListResult>);
+    }
+}
+
+/**
  * AuditListParams pages through the audit log.
  */
 export class AuditListParams {
@@ -203,8 +302,8 @@ export class AuditListResult {
      * Creates a new AuditListResult instance from a string or object.
      */
     static createFrom($$source: any = {}): AuditListResult {
-        const $$createField0_0 = $$createType5;
-        const $$createField1_0 = $$createType6;
+        const $$createField0_0 = $$createType7;
+        const $$createField1_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -246,9 +345,9 @@ export class ConfigResult {
      * Creates a new ConfigResult instance from a string or object.
      */
     static createFrom($$source: any = {}): ConfigResult {
-        const $$createField1_0 = $$createType7;
-        const $$createField2_0 = $$createType8;
-        const $$createField3_0 = $$createType10;
+        const $$createField1_0 = $$createType9;
+        const $$createField2_0 = $$createType10;
+        const $$createField3_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("config" in $$parsedSource) {
             $$parsedSource["config"] = $$createField1_0($$parsedSource["config"]);
@@ -297,8 +396,8 @@ export class DoctorCheck {
      * Creates a new DoctorCheck instance from a string or object.
      */
     static createFrom($$source: any = {}): DoctorCheck {
-        const $$createField4_0 = $$createType11;
-        const $$createField5_0 = $$createType13;
+        const $$createField4_0 = $$createType13;
+        const $$createField5_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("params" in $$parsedSource) {
             $$parsedSource["params"] = $$createField4_0($$parsedSource["params"]);
@@ -367,7 +466,7 @@ export class DoctorResult {
      * Creates a new DoctorResult instance from a string or object.
      */
     static createFrom($$source: any = {}): DoctorResult {
-        const $$createField0_0 = $$createType15;
+        const $$createField0_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("checks" in $$parsedSource) {
             $$parsedSource["checks"] = $$createField0_0($$parsedSource["checks"]);
@@ -437,7 +536,7 @@ export class FirewallEventsResult {
      * Creates a new FirewallEventsResult instance from a string or object.
      */
     static createFrom($$source: any = {}): FirewallEventsResult {
-        const $$createField0_0 = $$createType17;
+        const $$createField0_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("events" in $$parsedSource) {
             $$parsedSource["events"] = $$createField0_0($$parsedSource["events"]);
@@ -470,7 +569,7 @@ export class FirewallMatch {
      * Creates a new FirewallMatch instance from a string or object.
      */
     static createFrom($$source: any = {}): FirewallMatch {
-        const $$createField1_0 = $$createType19;
+        const $$createField1_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
@@ -502,12 +601,40 @@ export class HistoryResult {
      * Creates a new HistoryResult instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryResult {
-        const $$createField0_0 = $$createType21;
+        const $$createField0_0 = $$createType23;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("revisions" in $$parsedSource) {
             $$parsedSource["revisions"] = $$createField0_0($$parsedSource["revisions"]);
         }
         return new HistoryResult($$parsedSource as Partial<HistoryResult>);
+    }
+}
+
+/**
+ * MCPGetResult is mcp.get.
+ */
+export class MCPGetResult {
+    "on": boolean;
+    "pending": number;
+
+    /** Creates a new MCPGetResult instance. */
+    constructor($$source: Partial<MCPGetResult> = {}) {
+        if (!("on" in $$source)) {
+            this["on"] = false;
+        }
+        if (!("pending" in $$source)) {
+            this["pending"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MCPGetResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MCPGetResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MCPGetResult($$parsedSource as Partial<MCPGetResult>);
     }
 }
 
@@ -560,8 +687,8 @@ export class SecretStatusResult {
      * Creates a new SecretStatusResult instance from a string or object.
      */
     static createFrom($$source: any = {}): SecretStatusResult {
-        const $$createField0_0 = $$createType23;
-        const $$createField1_0 = $$createType8;
+        const $$createField0_0 = $$createType25;
+        const $$createField1_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("secrets" in $$parsedSource) {
             $$parsedSource["secrets"] = $$createField0_0($$parsedSource["secrets"]);
@@ -622,10 +749,10 @@ export class StatusResult {
      * Creates a new StatusResult instance from a string or object.
      */
     static createFrom($$source: any = {}): StatusResult {
-        const $$createField3_0 = $$createType25;
-        const $$createField4_0 = $$createType8;
-        const $$createField8_0 = $$createType26;
-        const $$createField9_0 = $$createType27;
+        const $$createField3_0 = $$createType27;
+        const $$createField4_0 = $$createType10;
+        const $$createField8_0 = $$createType28;
+        const $$createField9_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("workers" in $$parsedSource) {
             $$parsedSource["workers"] = $$createField3_0($$parsedSource["workers"]);
@@ -705,8 +832,8 @@ export class TunnelStatus {
      * Creates a new TunnelStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): TunnelStatus {
-        const $$createField4_0 = $$createType29;
-        const $$createField5_0 = $$createType8;
+        const $$createField4_0 = $$createType31;
+        const $$createField5_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tunnels" in $$parsedSource) {
             $$parsedSource["tunnels"] = $$createField4_0($$parsedSource["tunnels"]);
@@ -843,29 +970,31 @@ const $$createType0 = FirewallMatch.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
 const $$createType2 = AccessEntry.createFrom;
 const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = audit$0.Entry.createFrom;
+const $$createType4 = Approval.createFrom;
 const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = audit$0.Report.createFrom;
-const $$createType7 = config$0.Config.createFrom;
-const $$createType8 = $Create.Array($Create.Any);
-const $$createType9 = sitecheck$0.ExposureReport.createFrom;
-const $$createType10 = $Create.Nullable($$createType9);
-const $$createType11 = $Create.Map($Create.Any, $Create.Any);
-const $$createType12 = DoctorFix.createFrom;
-const $$createType13 = $Create.Nullable($$createType12);
-const $$createType14 = DoctorCheck.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = fwevent$0.Event.createFrom;
+const $$createType6 = audit$0.Entry.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = audit$0.Report.createFrom;
+const $$createType9 = config$0.Config.createFrom;
+const $$createType10 = $Create.Array($Create.Any);
+const $$createType11 = sitecheck$0.ExposureReport.createFrom;
+const $$createType12 = $Create.Nullable($$createType11);
+const $$createType13 = $Create.Map($Create.Any, $Create.Any);
+const $$createType14 = DoctorFix.createFrom;
+const $$createType15 = $Create.Nullable($$createType14);
+const $$createType16 = DoctorCheck.createFrom;
 const $$createType17 = $Create.Array($$createType16);
-const $$createType18 = fwevent$0.Rule.createFrom;
+const $$createType18 = fwevent$0.Event.createFrom;
 const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = config$0.Record.createFrom;
+const $$createType20 = fwevent$0.Rule.createFrom;
 const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = SecretStatus.createFrom;
+const $$createType22 = config$0.Record.createFrom;
 const $$createType23 = $Create.Array($$createType22);
-const $$createType24 = WorkerStatus.createFrom;
+const $$createType24 = SecretStatus.createFrom;
 const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = TunnelStatus.createFrom;
-const $$createType27 = UpdateStatus.createFrom;
-const $$createType28 = TunnelView.createFrom;
-const $$createType29 = $Create.Array($$createType28);
+const $$createType26 = WorkerStatus.createFrom;
+const $$createType27 = $Create.Array($$createType26);
+const $$createType28 = TunnelStatus.createFrom;
+const $$createType29 = UpdateStatus.createFrom;
+const $$createType30 = TunnelView.createFrom;
+const $$createType31 = $Create.Array($$createType30);

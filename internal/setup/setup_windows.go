@@ -196,6 +196,10 @@ func installSteps(l Layout, sid string) error {
 	if err := writeControlUsers(l.DataRoot, sid); err != nil {
 		return err
 	}
+	// S-37: MCP is off after every install and repair
+	if err := os.Remove(supervisor.Paths{Root: l.DataRoot}.MCPStateFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("turning MCP off: %w", err)
+	}
 	if err := registerServices(l.Exe()); err != nil {
 		return err
 	}
@@ -682,6 +686,11 @@ func Uninstall(l Layout, purge bool) error {
 		}
 	}
 	removeFirewallRules(l)
+	// S-37: MCP is off after uninstall too, so a kept data folder never
+	// brings it back on with a later install of another build
+	if err := os.Remove(supervisor.Paths{Root: l.DataRoot}.MCPStateFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		errs = append(errs, fmt.Errorf("turning MCP off: %w", err))
+	}
 	if err := removeAppsEntry(); err != nil {
 		errs = append(errs, err)
 	}

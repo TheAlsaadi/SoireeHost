@@ -15,6 +15,7 @@ func TestParseRole(t *testing.T) {
 		{[]string{"worker"}, roleWorker, false},
 		{[]string{"tunnel"}, roleTunnel, false},
 		{[]string{"setup", "install"}, roleSetup, false},
+		{[]string{"mcp"}, roleMCP, false},
 		{[]string{"Service"}, "", true},
 		{[]string{"--service"}, "", true},
 		{[]string{""}, "", true},

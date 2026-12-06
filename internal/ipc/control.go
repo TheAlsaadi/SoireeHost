@@ -396,9 +396,14 @@ var paramTypes = map[string]func() any{
 	MethodUpdateCheck:     func() any { return &None{} },
 	MethodUpdateSetCheck:  func() any { return &UpdateSetCheckParams{} },
 	MethodDoctorRun:       func() any { return &None{} },
+	// the control panel's side of MCP (ADR-0011)
+	MethodMCPGet:         func() any { return &None{} },
+	MethodMCPSet:         func() any { return &MCPSetParams{} },
+	MethodApprovalList:   func() any { return &None{} },
+	MethodApprovalDecide: func() any { return &ApprovalDecideParams{} },
 }
 
-// Methods lists every control method.
+// Methods lists every control-pipe method; MCPMethods lists the MCP pipe's.
 func Methods() []string {
 	out := make([]string, 0, len(paramTypes))
 	for m := range paramTypes {
@@ -417,7 +422,10 @@ func DecodeRequest(data []byte) (Request, any, error) {
 	}
 	mk, ok := paramTypes[req.Method]
 	if !ok {
-		return req, nil, fmt.Errorf("unknown method %q", req.Method)
+		mk, ok = mcpParamTypes[req.Method]
+	}
+	if !ok {
+		return req, nil, errUnknownMethod(req.Method)
 	}
 	params := mk()
 	raw := req.Params
@@ -429,6 +437,8 @@ func DecodeRequest(data []byte) (Request, any, error) {
 	}
 	return req, params, nil
 }
+
+func errUnknownMethod(m string) error { return fmt.Errorf("unknown method %q", m) }
 
 // DecodeResponse parses a response strictly.
 func DecodeResponse(data []byte) (Response, error) {

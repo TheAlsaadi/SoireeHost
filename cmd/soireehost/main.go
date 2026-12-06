@@ -9,6 +9,7 @@ import (
 
 	"github.com/TheAlsaadi/SoireeHost/internal/dllsearch"
 	"github.com/TheAlsaadi/SoireeHost/internal/gui"
+	"github.com/TheAlsaadi/SoireeHost/internal/mcp"
 	"github.com/TheAlsaadi/SoireeHost/internal/setup"
 	"github.com/TheAlsaadi/SoireeHost/internal/supervisor"
 	"github.com/TheAlsaadi/SoireeHost/internal/svcrun"
@@ -27,6 +28,8 @@ const (
 	roleWorker  role = "worker"
 	roleTunnel  role = "tunnel"
 	roleSetup   role = "setup"
+	// roleMCP is the MCP server the user's AI app starts (ADR-0011)
+	roleMCP role = "mcp"
 )
 
 // parseRole picks the role from the command-line arguments (without the
@@ -36,7 +39,7 @@ func parseRole(args []string) (role, error) {
 		return roleGUI, nil
 	}
 	switch r := role(args[0]); r {
-	case roleGUI, roleService, roleWorker, roleTunnel, roleSetup:
+	case roleGUI, roleService, roleWorker, roleTunnel, roleSetup, roleMCP:
 		return r, nil
 	default:
 		return "", fmt.Errorf("unknown role %q", args[0])
@@ -87,6 +90,8 @@ func run(args []string) int {
 		return exitCode(tunnel.RunService(v))
 	case roleSetup:
 		return runSetup(args[1:])
+	case roleMCP:
+		return exitCode(mcp.Run(v))
 	}
 	return 2
 }

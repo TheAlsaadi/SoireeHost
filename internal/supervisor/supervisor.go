@@ -163,6 +163,7 @@ type Supervisor struct {
 	conf *confirmations // open confirmation tokens (S-32, SE-27)
 	upd  *updater       // nil when Options.Updates is nil
 	doc  doctorRunner   // doctor.run: one run at a time (ADR-0012)
+	mcp  mcpHost        // the MCP pipe and its approval requests (ADR-0011)
 }
 
 // New checks the folders (S-22), opens the stores and verifies the audit log.
@@ -213,6 +214,8 @@ func New(opts Options) (*Supervisor, error) {
 		return nil, err
 	}
 	s := &Supervisor{opts: opts, store: store, secrets: sec, audit: al, auditRep: rep, users: users, started: time.Now(), conf: newConfirmations(nil)}
+	s.mcp.asks = newApprovals(nil)
+	s.mcp.on.Store(readMCPState(opts.Paths.MCPStateFile()))
 	s.web = newWorkerMgr(s, ipc.RoleWeb, winsec.WebService, string(opts.Identity.Web))
 	s.tunnel = newWorkerMgr(s, ipc.RoleTunnel, winsec.TunnelService, string(opts.Identity.Tunnel))
 	if opts.Updates != nil {
@@ -294,8 +297,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	if s.upd != nil {
 		wg.Go(func() { s.upd.run(runCtx) })
 	}
+	stopMCP := s.mcpRun(runCtx)
 	err = ipc.ServeControl(runCtx, ctlLn, s.authorize, s.handle)
 	cancel()
+	stopMCP()
 	wg.Wait()
 	_ = s.record(audit.System, audit.SupervisorStop, nil)
 	return err

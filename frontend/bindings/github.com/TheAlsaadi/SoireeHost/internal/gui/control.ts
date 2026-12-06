@@ -31,11 +31,20 @@ export function Activity(p: ipc$0.AccessListParams): $CancellablePromise<ipc$0.A
 }
 
 /**
+ * Approvals lists the requests that wait.
+ */
+export function Approvals(): $CancellablePromise<ipc$0.ApprovalListResult> {
+    return $Call.ByID(4132402489).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * AuditList pages through the audit log with its chain check.
  */
 export function AuditList(p: ipc$0.AuditListParams): $CancellablePromise<ipc$0.AuditListResult> {
     return $Call.ByID(833662702, p).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -45,7 +54,7 @@ export function AuditList(p: ipc$0.AuditListParams): $CancellablePromise<ipc$0.A
  */
 export function CheckForUpdates(): $CancellablePromise<ipc$0.UpdateStatus> {
     return $Call.ByID(3709433806).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -54,7 +63,7 @@ export function CheckForUpdates(): $CancellablePromise<ipc$0.UpdateStatus> {
  */
 export function Config(): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(2208400441).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -63,7 +72,16 @@ export function Config(): $CancellablePromise<ipc$0.ConfigResult> {
  */
 export function ConfirmImport(confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(3855613564, confirmation).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
+    });
+}
+
+/**
+ * DecideApproval approves or declines one request.
+ */
+export function DecideApproval(id: string, approve: boolean, confirmation: string): $CancellablePromise<ipc$0.ApprovalDecideResult> {
+    return $Call.ByID(1683216824, id, approve, confirmation).then(($result: any) => {
+        return $$createType5($result);
     });
 }
 
@@ -79,7 +97,7 @@ export function ConfirmImport(confirmation: string): $CancellablePromise<ipc$0.C
  */
 export function DoctorLocal(): $CancellablePromise<ipc$0.DoctorCheck[]> {
     return $Call.ByID(4114291651).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
@@ -88,7 +106,7 @@ export function DoctorLocal(): $CancellablePromise<ipc$0.DoctorCheck[]> {
  */
 export function DoctorRun(): $CancellablePromise<ipc$0.DoctorResult> {
     return $Call.ByID(3715219581).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -105,7 +123,7 @@ export function ExportConfig(): $CancellablePromise<string> {
  */
 export function FirewallEvents(p: ipc$0.FirewallEventsParams): $CancellablePromise<ipc$0.FirewallEventsResult> {
     return $Call.ByID(989631430, p).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType9($result);
     });
 }
 
@@ -114,7 +132,7 @@ export function FirewallEvents(p: ipc$0.FirewallEventsParams): $CancellablePromi
  */
 export function History(): $CancellablePromise<ipc$0.HistoryResult> {
     return $Call.ByID(2180396597).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
@@ -126,7 +144,16 @@ export function History(): $CancellablePromise<ipc$0.HistoryResult> {
  */
 export function ImportConfig(text: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(379366460, text).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
+    });
+}
+
+/**
+ * MCPState reports whether MCP is on and how many requests wait.
+ */
+export function MCPState(): $CancellablePromise<ipc$0.MCPGetResult> {
+    return $Call.ByID(1900744266).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -137,7 +164,7 @@ export function ImportConfig(text: string): $CancellablePromise<ipc$0.ConfigResu
  */
 export function PutSite(site: config$0.Site, confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1312378339, site, confirmation).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -146,7 +173,7 @@ export function PutSite(site: config$0.Site, confirmation: string): $Cancellable
  */
 export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1589122908, id).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -157,7 +184,7 @@ export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> 
  */
 export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(3630955310).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -166,7 +193,7 @@ export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResul
  */
 export function Rollback(revision: number, confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1587907071, revision, confirmation).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -176,7 +203,18 @@ export function Rollback(revision: number, confirmation: string): $CancellablePr
  */
 export function SecretStatus(): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(863385469).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
+    });
+}
+
+/**
+ * SetMCP turns MCP on or off. Turning it on is a weakening change: the first
+ * call answers confirmation_required, and the token comes back here only
+ * after the user has confirmed.
+ */
+export function SetMCP(on: boolean, confirmation: string): $CancellablePromise<ipc$0.MCPGetResult> {
+    return $Call.ByID(3902258983, on, confirmation).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -185,7 +223,7 @@ export function SecretStatus(): $CancellablePromise<ipc$0.SecretStatusResult> {
  */
 export function SetOffline(offline: boolean): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(2688811732, offline).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -194,7 +232,7 @@ export function SetOffline(offline: boolean): $CancellablePromise<ipc$0.ConfigRe
  */
 export function SetSiteEnabled(id: string, enabled: boolean, confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1019644847, id, enabled, confirmation).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -205,7 +243,7 @@ export function SetSiteEnabled(id: string, enabled: boolean, confirmation: strin
  */
 export function SetTunnelToken(value: string, confirmation: string): $CancellablePromise<ipc$0.SecretStatusResult> {
     return $Call.ByID(357931848, value, confirmation).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -215,7 +253,7 @@ export function SetTunnelToken(value: string, confirmation: string): $Cancellabl
  */
 export function SetUpdateCheck(check: boolean, confirmation: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(2029282592, check, confirmation).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -224,7 +262,7 @@ export function SetUpdateCheck(check: boolean, confirmation: string): $Cancellab
  */
 export function StartQuickShare(id: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1705405355, id).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -233,7 +271,7 @@ export function StartQuickShare(id: string): $CancellablePromise<ipc$0.ConfigRes
  */
 export function Status(): $CancellablePromise<ipc$0.StatusResult> {
     return $Call.ByID(2317799613).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType13($result);
     });
 }
 
@@ -242,19 +280,22 @@ export function Status(): $CancellablePromise<ipc$0.StatusResult> {
  */
 export function StopQuickShare(id: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(2207494509, id).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = ipc$0.AccessListResult.createFrom;
-const $$createType1 = ipc$0.AuditListResult.createFrom;
-const $$createType2 = ipc$0.UpdateStatus.createFrom;
-const $$createType3 = ipc$0.ConfigResult.createFrom;
-const $$createType4 = ipc$0.DoctorCheck.createFrom;
-const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = ipc$0.DoctorResult.createFrom;
-const $$createType7 = ipc$0.FirewallEventsResult.createFrom;
-const $$createType8 = ipc$0.HistoryResult.createFrom;
-const $$createType9 = ipc$0.SecretStatusResult.createFrom;
-const $$createType10 = ipc$0.StatusResult.createFrom;
+const $$createType1 = ipc$0.ApprovalListResult.createFrom;
+const $$createType2 = ipc$0.AuditListResult.createFrom;
+const $$createType3 = ipc$0.UpdateStatus.createFrom;
+const $$createType4 = ipc$0.ConfigResult.createFrom;
+const $$createType5 = ipc$0.ApprovalDecideResult.createFrom;
+const $$createType6 = ipc$0.DoctorCheck.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = ipc$0.DoctorResult.createFrom;
+const $$createType9 = ipc$0.FirewallEventsResult.createFrom;
+const $$createType10 = ipc$0.HistoryResult.createFrom;
+const $$createType11 = ipc$0.MCPGetResult.createFrom;
+const $$createType12 = ipc$0.SecretStatusResult.createFrom;
+const $$createType13 = ipc$0.StatusResult.createFrom;

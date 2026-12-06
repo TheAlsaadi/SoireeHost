@@ -366,7 +366,7 @@ jobs:
           }
           Write-Output "::error title=repair::services not running 90 seconds after repair"
           exit 1
-      - name: Setup stop check and partway failures (ADR-0010, EN-23)
+      - name: Setup stop check, partway failures and MCP off (ADR-0010, EN-23, S-37)
         # Install and repair with a supervisor that does not answer the stop
         # request (suspended), and with a planted file that makes them fail
         # partway; each run is compared with a snapshot of what setup changes
@@ -376,10 +376,10 @@ jobs:
           SOIREEHOST_SETUP_E2E: "1"
         shell: pwsh
         run: |
-          $out = go test -tags e2e,no_fs_access -count=1 -v -timeout 20m -run '^(TestSetupStopCheck|TestSetupFailurePartway)$' ./internal/e2e/ 2>&1 | Out-String
+          $out = go test -tags e2e,no_fs_access -count=1 -v -timeout 20m -run '^(TestSetupStopCheck|TestSetupFailurePartway|TestMCPSetupTurnsMCPOff)$' ./internal/e2e/ 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Output $out
-          if ($code -eq 0 -and ($out -notmatch '--- PASS: TestSetupStopCheck' -or $out -notmatch '--- PASS: TestSetupFailurePartway')) { Write-Output "::error title=setup stop and failure tests::the tests did not run"; exit 1 }
+          if ($code -eq 0 -and ($out -notmatch '--- PASS: TestSetupStopCheck' -or $out -notmatch '--- PASS: TestSetupFailurePartway' -or $out -notmatch '--- PASS: TestMCPSetupTurnsMCPOff')) { Write-Output "::error title=setup stop and failure tests::the tests did not run"; exit 1 }
           if ($code -ne 0) {
             $lines = $out -split "`r?`n" | Where-Object { $_ -match 'FAIL|panic|error|exited|changed|appeared|gone|--- |\.go:\d+' } | Select-Object -First 40
             $msg = ($lines -join '%0A') -replace '::', ': :'

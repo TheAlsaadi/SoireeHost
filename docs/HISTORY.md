@@ -378,3 +378,22 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - **CI green on `9d59f46`** (run 47669378531): the isolation job passes all four Doctor installed-system tests, and every other job passes. S-76 to S-78 in `docs/SECURITY_CHECKLIST.md` name the run.
   - **Screen:** the owner approved the Doctor screen after the merge, with the new logo in the rail and the EN-32 row ("Approve", 6 Dec 2026; screenshots in `docs/design/doctor-1-1/`). The owner's VM check comes before the 1.1 tag, not before this merge.
   - Details are in ADR-0012, "For release 1.1". Release notes start in `docs/release-notes/v1.1.0.md` (Unreleased).
+- **MCP server made ready for 1.1** (6 Dec 2026, pull request 58; based on Doctor's branch until pull request 56 merged, then on `main`):
+  - Doctor's branch, which now holds `main` up to 1.0.2, merged into `claude/mcp-server`. Merged, not rebased. Conflicts were in the policy table, the audit actions, Settings and documents only. The MCP audit actions follow main's EN-28 actions, and the Wails bindings were generated again.
+  - **Every IPC method classified:** `TestEveryIPCMethodClassified` gives each method on either pipe a class: read, reduce, approvable, panel-only or never. It fails when a method has no class, or when the MCP allow-list or `ApprovableMethods` disagree with the classes. EN-28's `secret.remove` is "never": it is refused on the MCP pipe and as an approval request (`TestMCPRefusesEveryUnapprovableMethod`).
+  - **Setup:** uninstall now removes `config\mcp.json` too, so a kept data folder never brings MCP back on. Install and repair already did.
+  - **Installed-system tests** (Isolation job): `TestMCPPipeOnInstalledSystem` covers:
+    - MCP off after install;
+    - the confirmation needed to turn it on;
+    - the pipe and its name file refused to a second user;
+    - refused calls audited;
+    - the role refusing to run elevated;
+    - the pipe closed once MCP is off.
+
+    `TestMCPSetupTurnsMCPOff` checks that install, repair and uninstall each turn MCP off.
+  - **`code-review` (high):** four findings, all fixed. The serious one: if the "off" setting could not be saved, MCP came back on at the next start. Now the state file is removed instead (`TestMCPOffWhenStateCannotBeWritten`).
+  - **`differential-review`:** nothing at Medium or above; two Low notes accepted.
+  - **CI:** run 47672216442 green on `2f6aa93`, including the Isolation job with `TestMCPPipeOnInstalledSystem` and `TestMCPSetupTurnsMCPOff`. The first run (47670868402) failed: the setup test held service handles, which kept uninstall from finishing before the reinstall, so the test now holds none and runs after the other setup tests.
+  - **Protocol revision:** the 2026-07-28 MCP revision has no `initialize`, so the role now offers only 2025-03-26 to 2025-11-25. A client that speaks both revisions falls back to `initialize`. Support for 2026-07-28 itself is left for later (ADR-0011, build record).
+  - **Screen:** the owner approved Settings > Connect an AI app as it is ("Approve as is", 6 Dec 2026; screenshots in `docs/design/mcp-1-1/`). The approval requests show changed settings as raw values. Plain words were offered and kept for later as EN-36 (proposed).
+  - **Left before the 1.1 tag:** the owner's VM check and real AI app test (steps in pull request 58).

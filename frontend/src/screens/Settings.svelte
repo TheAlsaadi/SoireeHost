@@ -7,7 +7,8 @@
   import { t } from "../lib/i18n";
   import { Declined, app, applyConfig, refreshStatus, toastDone, toastError, withConfirmation } from "../lib/state.svelte";
   import { setupOK, setupProblem, updateLine } from "../lib/setup";
-  import { dateTime } from "../lib/status";
+  import { clock, dateTime } from "../lib/status";
+  import { mcpSnippet } from "../lib/mcp";
   import { licences } from "../lib/licences";
   import { versionLabel } from "../lib/version";
 
@@ -19,6 +20,59 @@
   let busy = $state(false);
   let removing = $state(false);
   let tokenInput: HTMLInputElement | undefined = $state();
+  let mcp = $state<ipc.MCPGetResult | undefined>();
+  let pending = $state<ipc.Approval[]>([]);
+
+  // MCP (ADR-0011): the switch and the requests an AI app made. The list is
+  // read again every few seconds while this screen is open.
+  async function loadMCP() {
+    try {
+      mcp = await api().mcpState();
+      pending = mcp.on ? (await api().approvals()).pending : [];
+    } catch {
+      // the status line already says when the service does not answer
+    }
+  }
+
+  $effect(() => {
+    void loadMCP();
+    const timer = setInterval(() => void loadMCP(), 5000);
+    return () => clearInterval(timer);
+  });
+
+  // Turning MCP on is a weakening change: the supervisor asks for
+  // confirmation with its own sentences (S-32, S-37).
+  async function setMCP(on: boolean) {
+    try {
+      mcp = await withConfirmation((tok) => api().setMCP(on, tok));
+      await loadMCP();
+    } catch (e) {
+      if (!(e instanceof Declined)) toastError(e, t("error.generic"));
+    }
+  }
+
+  // Approving runs the AI app's request as you, with the same confirmation
+  // as the same change made anywhere else in the panel (S-32, S-38).
+  async function decide(a: ipc.Approval, approve: boolean) {
+    busy = true;
+    try {
+      const r = approve ? await withConfirmation((tok) => api().decideApproval(a.id, true, tok)) : await api().decideApproval(a.id, false, "");
+      toastDone(r.state === "approved" ? t("settings.approved") : t("settings.declined"));
+      if (r.state === "approved") {
+        applyConfig(await api().config());
+        await refreshStatus();
+      }
+    } catch (e) {
+      if (!(e instanceof Declined)) toastError(e, t("error.generic"));
+    } finally {
+      busy = false;
+      await loadMCP();
+    }
+  }
+
+  async function copySnippet() {
+    if (await api().copyText(mcpSnippet())) toastDone(t("common.copied"));
+  }
 
   $effect(() => {
     api()
@@ -243,6 +297,52 @@
       </ul>
     </section>
 
+    <section class="group" aria-labelledby="s-mcp">
+      <h2 id="s-mcp">{t("settings.mcp")}</h2>
+      <div class="panel">
+        <p class="check-what">{t("settings.mcpIntro")}</p>
+      </div>
+      <ul class="checklist">
+        <li class="check check-setting">
+          <div>
+            <p class="check-name">{t("settings.mcpSwitch")}</p>
+            <p class="check-what">{t("settings.mcpSwitchHelp")}</p>
+          </div>
+          <Switch checked={mcp?.on ?? false} label={t("settings.mcpSwitch")} disabled={!mcp} onchange={setMCP} />
+        </li>
+      </ul>
+      {#if mcp?.on}
+        <div class="panel">
+          <p class="check-what">{t("settings.mcpCan")}</p>
+          <p class="check-what">{t("settings.mcpSnippet")}</p>
+          <div class="form-row">
+            <!-- the snippet is SoiréeHost's own fixed text, not outside text -->
+            <code class="code-block snippet">{mcpSnippet()}</code>
+            <button class="button" type="button" onclick={copySnippet}><Icon name="copy" />{t("settings.mcpCopy")}</button>
+          </div>
+          <h3 class="subhead" id="s-approvals">{t("settings.approvals")}</h3>
+          {#if pending.length === 0}
+            <p class="check-what">{t("settings.approvalsNone")}</p>
+          {:else}
+            <ul class="checklist" aria-labelledby="s-approvals">
+              {#each pending as a (a.id)}
+                <li class="check check-setting">
+                  <div>
+                    <p class="check-name"><VisibleText text={a.summary} /></p>
+                    <p class="check-what">{t("settings.approvalFrom", { time: clock(a.requested_at), expires: clock(a.expires) })}</p>
+                  </div>
+                  <div class="actions">
+                    <button class="button button-primary" type="button" disabled={busy} onclick={() => decide(a, true)}>{t("settings.approve")}</button>
+                    <button class="button" type="button" disabled={busy} onclick={() => decide(a, false)}>{t("settings.decline")}</button>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+    </section>
+
     <section class="group" aria-labelledby="s-about">
       <h2 id="s-about">{t("settings.about")}</h2>
       <div class="panel">
@@ -284,3 +384,10 @@
     <button class="button button-primary" type="button" autofocus onclick={() => (removing = false)}>{t("settings.removeTokenKeep")}</button>
   {/snippet}
 </Dialog>
+
+<style>
+  .snippet {
+    white-space: pre;
+    overflow-x: auto;
+  }
+</style>

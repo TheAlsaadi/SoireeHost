@@ -36,6 +36,8 @@ func (p Paths) Folders(id Identity, controlUsers []string) []Folder {
 		{p.Config(), ba, winsec.ConfigFolderSDDL(sup), withSup},
 		// one folder per pipe-name file, readable by that pipe's clients (DR-1)
 		{ipc.PipeFileFolder(p.Root, ipc.ControlPipeFile), ba, winsec.PipeNameFolderSDDL(sup, controlUsers...), withSup},
+		// the MCP pipe's name, for the same users as the control pipe (ADR-0011)
+		{ipc.PipeFileFolder(p.Root, ipc.MCPPipeFile), ba, winsec.PipeNameFolderSDDL(sup, controlUsers...), withSup},
 		{ipc.PipeFileFolder(p.Root, ipc.WebPipeFile), ba, winsec.PipeNameFolderSDDL(sup, string(web)), withSup},
 		{ipc.PipeFileFolder(p.Root, ipc.TunnelPipeFile), ba, winsec.PipeNameFolderSDDL(sup, string(tun)), withSup},
 		// secrets belong to the supervisor alone; SYSTEM owns the folder

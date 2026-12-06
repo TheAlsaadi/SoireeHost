@@ -65,6 +65,13 @@ const (
 	// SecretRemoveFailed if the delete then fails (EN-28).
 	SecretRemove
 	SecretRemoveFailed
+	// MCP (ADR-0011): the switch, calls made through it, refused calls,
+	// approval requests and the user's decisions
+	MCPSet
+	MCPCall
+	MCPRefused
+	ApprovalRequest
+	ApprovalDecide
 	actionEnd
 )
 
@@ -92,6 +99,11 @@ var actionNames = [actionEnd]string{
 	AuditAnchored:       "audit.anchored",
 	SecretRemove:        "secret.remove",
 	SecretRemoveFailed:  "secret.remove.failed",
+	MCPSet:              "mcp.set",
+	MCPCall:             "mcp.call",
+	MCPRefused:          "mcp.refused",
+	ApprovalRequest:     "approval.request",
+	ApprovalDecide:      "approval.decide",
 }
 
 func (a Action) valid() bool { return a > actionInvalid && a < actionEnd }
