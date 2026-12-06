@@ -150,7 +150,7 @@ func TestRenderCoverage(t *testing.T) {
 // whose .rsrc section holds the images and the two icon groups, with one
 // relocation per data entry.
 func TestSysoLinksAsIconResource(t *testing.T) {
-	icons, err := renderSet("mark", exeSizes)
+	icons, err := renderSet("mark", exeSizes, exeSourceFor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,5 +190,65 @@ func TestSysoLinksAsIconResource(t *testing.T) {
 		if i < len(icons) && !bytes.Equal(data[at:at+size], icons[i].png) {
 			t.Errorf("image %d is not the %d px PNG", i, icons[i].size)
 		}
+	}
+}
+
+// TestProgramIconIsOneDesign keeps the program's icon (taskbar, title bar,
+// Explorer) drawn from the full mark's geometry at every size: the
+// pixel-grid drawings are for the tray only. The owner chose the full
+// drawing over the blocky one, so a size must never fall back to it.
+func TestProgramIconIsOneDesign(t *testing.T) {
+	want := map[int]string{
+		16: "mark-tiny.svg", 20: "mark-small.svg", 24: "mark-small.svg",
+		32: "mark-medium.svg", 40: "mark.svg", 48: "mark.svg",
+		64: "mark.svg", 96: "mark.svg", 128: "mark.svg", 256: "mark.svg",
+	}
+	for _, n := range exeSizes {
+		got := exeSourceFor("mark", n)
+		if got != want[n] {
+			t.Errorf("%d px uses %s, want %s", n, got, want[n])
+		}
+		src, err := sources.ReadFile("src/" + got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// every variant keeps the smooth coupe and the colours of mark.svg
+		for _, part := range []string{`M34 56 C34 74 47 83 60 83 C73 83 86 74 86 56 Z`, `#4a2743`, `#2a1225`, `#dbb6d1`, `#e1e1e1`} {
+			if !strings.Contains(string(src), part) {
+				t.Errorf("%s lacks %q", got, part)
+			}
+		}
+	}
+}
+
+// TestTrayIconsKeepTheirOwnDrawings: the tray icons are a state indicator
+// and stay on the pixel-grid drawings.
+func TestTrayIconsKeepTheirOwnDrawings(t *testing.T) {
+	for n, want := range map[int]string{16: "mark-16.svg", 24: "mark-24.svg", 32: "mark-32.svg", 48: "mark-32.svg"} {
+		if got := sourceFor("mark", n); got != want {
+			t.Errorf("tray %d px uses %s, want %s", n, got, want)
+		}
+	}
+}
+
+// TestPanelShowsTheFullMark: the control panel bundles a copy of mark.svg
+// and nothing else of the mark.
+func TestPanelShowsTheFullMark(t *testing.T) {
+	outs, err := outputs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, _ := sources.ReadFile("src/mark.svg")
+	found := false
+	for _, o := range outs {
+		if strings.HasPrefix(o.path, "frontend/src/assets/brand/") {
+			if o.path != "frontend/src/assets/brand/mark.svg" || !bytes.Equal(o.data, src) {
+				t.Errorf("unexpected panel asset %s", o.path)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Error("no panel copy of mark.svg")
 	}
 }

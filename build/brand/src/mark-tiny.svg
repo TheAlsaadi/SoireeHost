@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="SoiréeHost">
+  <!-- SoiréeHost mark for 16 px: the monitor, drawn larger, and the coupe.
+       Same drawing and colours as mark.svg with the smallest details left
+       out, so the icon stays one design at every size. -->
+  <rect x="0" y="0" width="120" height="120" rx="28" fill="#4a2743"/>
+  <rect x="1.5" y="1.5" width="117" height="117" rx="26.5" fill="#2a1225"/>
+
+  <!-- monitor -->
+  <g transform="translate(60 22) rotate(-6) scale(1.65)" fill="#e1e1e1">
+    <rect x="-10" y="-9" width="20" height="13" rx="2.5"/>
+    <rect x="-7.5" y="-6.5" width="15" height="8" rx="1" fill="#2a1225"/>
+    <rect x="-1.5" y="4" width="3" height="3"/>
+    <rect x="-5" y="6.5" width="10" height="2.5" rx="1.25"/>
+  </g>
+
+  <!-- coupe -->
+  <path d="M34 56 C34 74 47 83 60 83 C73 83 86 74 86 56 Z" fill="#dbb6d1"/>
+  <ellipse cx="60" cy="56" rx="26" ry="4" fill="#dbb6d1"/>
+  <ellipse cx="60" cy="56" rx="26" ry="4" fill="#ffffff" fill-opacity="0.35"/>
+  <path d="M38.6 63.4 Q41.6 73.2 49.2 78.3 Q50.6 78.9 51.1 77.6 Q51.3 76.5 50.8 75.7 Q44.5 71.4 41.4 62.6 Q40.9 61.4 39.6 61.6 Q38.4 62.1 38.6 63.4 Z" fill="#ffffff" fill-opacity="0.4"/>
+  <path d="M56 82 Q58.5 86 58.5 90 V101 H61.5 V90 Q61.5 86 64 82 Z" fill="#dbb6d1"/>
+  <path d="M46 104 Q60 97 74 104 Q74 106.5 60 106.5 Q46 106.5 46 104 Z" fill="#dbb6d1"/>
+</svg>

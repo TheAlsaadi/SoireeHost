@@ -29,14 +29,23 @@ The mark is one fixed drawing in every theme, like any program icon: a dark tile
 
 ### Drawings per size
 
-Small icons are drawn again on their own pixel grid instead of being shrunk:
+The program's icon (taskbar, title bar, Explorer, Settings > Apps) and the control panel are one design at every size: the full drawing of `mark.svg`. Below 40 px the same geometry and colours are used with the smallest details left out, never a different style (amended 6 Dec 2026, after the owner saw the blocky pixel-grid drawing in the title bar and preferred the taskbar's full one; the owner approved the redrawn icon set and the panel header the same day):
 
 | Source | Used at | Content |
 | --- | --- | --- |
-| `mark-16.svg` | 16 px | Wide coupe, a small screen, one bubble |
-| `mark-24.svg` | 20 and 24 px | Coupe, monitor, two bubbles |
-| `mark-32.svg` | 32, 40 and 48 px | Coupe, monitor, chip with pins, two bubbles, 2 px stem |
-| `mark.svg` | 64 px and up | The concept's full drawing, recoloured |
+| `mark-tiny.svg` | 16 px | Smooth coupe and a larger monitor |
+| `mark-small.svg` | 20 and 24 px | Smooth coupe and a larger monitor |
+| `mark-medium.svg` | 32 px | Coupe, monitor and chip; no server, no bubbles |
+| `mark.svg` | 40 px and up; the control panel at every size | The full drawing |
+
+The tray icons are a separate state indicator and keep their own pixel-grid drawings, redrawn for their size instead of shrunk:
+
+| Source | Used at | Content |
+| --- | --- | --- |
+| `mark-16.svg` | tray, 16 px | Wide coupe, a small screen, one bubble |
+| `mark-24.svg` | tray, 20 and 24 px | Coupe, monitor, two bubbles |
+| `mark-32.svg` | tray, 32, 40 and 48 px | Coupe, monitor, chip with pins, two bubbles, 2 px stem |
+| `mark.svg` | tray, 64 px and up | The concept's full drawing, recoloured |
 
 The tray's not-online state has its own `tray-offline` set at the same sizes: the same tile, an empty coupe outline in grey and nothing rising from it, so the state reads by shape as well as colour (plan section 7).
 
@@ -46,7 +55,7 @@ The tray's not-online state has its own `tray-offline` set at the same sizes: th
 - `build/brand` is a Go program using only the standard library. It parses that subset (anything else is an error), draws each size with an anti-aliased scanline rasteriser, and writes:
   - `build/brand/out/soireehost.ico`: 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px;
   - `internal/gui/tray-online.ico` and `tray-offline.ico`: 16 to 48 px, embedded in the control panel; Wails picks the image the tray's scaling needs;
-  - `frontend/src/assets/brand/mark-24.svg` and `mark-32.svg`: copies of the sources for the control panel's bundle;
+  - `frontend/src/assets/brand/mark.svg`: a copy of the full source for the control panel's bundle;
   - `docs/brand/lockup-light.svg` and `lockup-dark.svg`: the mark beside the wordmark and tagline, for the README.
 - `go test ./build/brand` fails when a committed icon differs from its source (compared by pixels, since PNG compression may change between Go releases) or a committed copy differs from its source.
 - `build/build.ps1` runs `go run ./build/brand -syso cmd/soireehost/rsrc_windows_amd64.syso` before linking. The tool writes the COFF resource object itself: the images as `RT_ICON` resources and two `RT_GROUP_ICON` groups listing them, id 3 (where Wails looks for the window and tray icon, and the first group, which Explorer and Settings > Apps show) and id 32512 (the window class icon). The object has no timestamp, so two builds of one commit stay identical. The `.syso` is not committed (`.gitignore`).

@@ -33,9 +33,36 @@ var exeSizes = []int{16, 20, 24, 32, 40, 48, 64, 96, 128, 256}
 // (48 px) scaling; Wails picks the image that fits.
 var traySizes = []int{16, 20, 24, 32, 40, 48}
 
-// sourceFor picks the drawing for a size. Small icons are drawn again on
-// their own pixel grid with fewer, thicker shapes instead of being shrunk:
-// 16 px; 20 and 24 px; 32, 40 and 48 px. The full drawing is for 64 px up.
+// exeSourceFor picks the drawing for a size of the program's icon (the
+// taskbar, the title bar, Explorer). It is one design at every size: the
+// full mark from 40 px up, and below that the same drawing and colours with
+// the smallest details left out, never a different style.
+//
+//	16 px        monitor and coupe (mark-tiny)
+//	20, 24 px    monitor and coupe (mark-small)
+//	32 px        monitor, chip and coupe (mark-medium)
+//	40 px up     everything (mark)
+func exeSourceFor(base string, n int) string {
+	if base != "mark" {
+		return sourceFor(base, n)
+	}
+	switch {
+	case n <= 16:
+		return "mark-tiny.svg"
+	case n <= 24:
+		return "mark-small.svg"
+	case n <= 32:
+		return "mark-medium.svg"
+	default:
+		return "mark.svg"
+	}
+}
+
+// sourceFor picks the drawing for a size of the tray icons, which are a
+// state indicator and keep their own pixel-grid drawings. Small icons are
+// drawn again on their own pixel grid with fewer, thicker shapes instead of
+// being shrunk: 16 px; 20 and 24 px; 32, 40 and 48 px. The full drawing is
+// for 64 px up.
 func sourceFor(base string, n int) string {
 	switch {
 	case n <= 16:
@@ -56,10 +83,10 @@ type output struct {
 	ico  bool // compared by pixels, not bytes (PNG compression may change with Go)
 }
 
-func renderSet(base string, sizes []int) ([]icon, error) {
+func renderSet(base string, sizes []int, pick func(string, int) string) ([]icon, error) {
 	icons := make([]icon, 0, len(sizes))
 	for _, n := range sizes {
-		img, err := renderSource(sourceFor(base, n), n)
+		img, err := renderSource(pick(base, n), n)
 		if err != nil {
 			return nil, err
 		}
@@ -86,19 +113,20 @@ func outputs() ([]output, error) {
 	for _, set := range []struct {
 		path, base string
 		sizes      []int
+		pick       func(string, int) string
 	}{
-		{"build/brand/out/soireehost.ico", "mark", exeSizes},
-		{"internal/gui/tray-online.ico", "mark", traySizes},
-		{"internal/gui/tray-offline.ico", "tray-offline", traySizes},
+		{"build/brand/out/soireehost.ico", "mark", exeSizes, exeSourceFor},
+		{"internal/gui/tray-online.ico", "mark", traySizes, sourceFor},
+		{"internal/gui/tray-offline.ico", "tray-offline", traySizes, sourceFor},
 	} {
-		icons, err := renderSet(set.base, set.sizes)
+		icons, err := renderSet(set.base, set.sizes, set.pick)
 		if err != nil {
 			return nil, err
 		}
 		outs = append(outs, output{path: set.path, data: encodeICO(icons), ico: true})
 	}
-	// the control panel shows the mark as an image from its own bundle
-	for _, name := range []string{"mark-24.svg", "mark-32.svg"} {
+	// the control panel shows the full mark as an image from its own bundle
+	for _, name := range []string{"mark.svg"} {
 		b, err := sources.ReadFile("src/" + name)
 		if err != nil {
 			return nil, err
@@ -168,7 +196,7 @@ func main() {
 func run(syso, preview string) error {
 	switch {
 	case syso != "":
-		icons, err := renderSet("mark", exeSizes)
+		icons, err := renderSet("mark", exeSizes, exeSourceFor)
 		if err != nil {
 			return err
 		}
@@ -215,12 +243,13 @@ func writePreviews(dir string) error {
 		base  string
 		sizes []int
 		zoom  int
+		pick  func(string, int) string
 	}
 	rows := []row{
-		{"mark", exeSizes, 1},
-		{"mark", []int{16, 20, 24, 32, 48}, 4},
-		{"tray-offline", traySizes, 1},
-		{"tray-offline", []int{16, 24, 32}, 4},
+		{"mark", exeSizes, 1, exeSourceFor},
+		{"mark", []int{16, 20, 24, 32, 40, 48}, 4, exeSourceFor},
+		{"tray-offline", traySizes, 1, sourceFor},
+		{"tray-offline", []int{16, 24, 32}, 4, sourceFor},
 	}
 	const gap = 24
 	for _, b := range backgrounds {
@@ -230,7 +259,7 @@ func writePreviews(dir string) error {
 			var line []*image.NRGBA
 			w, h := gap, 0
 			for _, n := range r.sizes {
-				img, err := renderSource(sourceFor(r.base, n), n)
+				img, err := renderSource(r.pick(r.base, n), n)
 				if err != nil {
 					return err
 				}
