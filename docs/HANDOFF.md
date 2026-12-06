@@ -6,9 +6,9 @@ Status for fresh sessions after the first release, 6 Dec 2026 (the soak, rc.1, 1
 
 - Phases 0 to 7 are done. **`v1.0.0`** (5 Dec 2026) and **`v1.0.1`** (published 6 Dec 2026, 2026-12-05T23:46:02Z) are released: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.1. Tag `v1.0.1` on `f9c3fda`, release run 47582233368. `releases/latest` names 1.0.1.
 - **S-64 is Pass** (6 Dec 2026): the owner's in-app update from 1.0.0 to 1.0.1 kept the site, token and settings (`docs/SECURITY_CHECKLIST.md`, `docs/HISTORY.md`, 1.0.1).
-- **Open after 1.0.1:**
-  - the title bar and in-app header show the blocky small-size logo, while the taskbar shows the full logo (owner's feedback, 6 Dec 2026). A separate session is fixing this for 1.0.2; in progress;
-  - EN-34 and EN-35 (`docs/BACKLOG.md`), found when rc.1 was upgraded on the owner's PC; and the rest of the backlog;
+- **1.0.2 is prepared** (6 Dec 2026): full-logo icons everywhere (pull request 88), EN-34 and EN-35 (89), EN-28 Remove token (90). Notes: `docs/release-notes/v1.0.2.md`; checklist and pre-tag checks: `docs/RELEASE_CHECKLIST.md`, `docs/HISTORY.md` ("1.0.2"). **Next:** the owner tags `v1.0.2` on the merge commit of the preparation pull request (after its CI is green), approves the `release` environment, publishes the draft, then runs the in-app update from 1.0.1 to 1.0.2 on their PC (Remove token visible only with a token saved; the panel reopens on 1.0.2) and the EN-34 check.
+- **Open:**
+  - EN-32 (Doctor reports an unfinished update) moved to the Doctor release; the rest of the backlog;
   - the quick share time in the VM was 7m22s on battery (38 s in CI); look again on a plugged-in PC if the VM allows (VirtualBox stalls with Memory integrity on).
 - **Held, now allowed after 1.0.0** (section 2): drafts [56](https://github.com/TheAlsaadi/SoireeHost/pull/56) (Doctor) and [58](https://github.com/TheAlsaadi/SoireeHost/pull/58) (MCP server, stacked on 56).
 - The VM "SoireeHost-check" is restored to its "clean" snapshot and powered off. Evidence of the VM checks is on the owner's PC under `C:\Users\moham\SoireeHost-review-artifacts` (`rc1-vm`, `v1-vm`).
