@@ -375,5 +375,6 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - **`code-review` (high):** three findings, fixed.
   - **`differential-review`:** nothing at Medium or above, and one Low hardening.
   - **First Isolation run** (47652905331): every check was OK on the real install except `svc.identity`. Setup applies the worker services' access list without the protected flag, and the comparison expected it. The flag means nothing on a service, so the comparison now ignores the list's inheritance flags.
+  - **CI green on `9d59f46`** (run 47669378531): the isolation job passes all four Doctor installed-system tests, and every other job passes. S-76 to S-78 in `docs/SECURITY_CHECKLIST.md` name the run.
   - **Screen:** the owner approved the Doctor screen after the merge, with the new logo in the rail and the EN-32 row ("Approve", 6 Dec 2026; screenshots in `docs/design/doctor-1-1/`). The owner's VM check comes before the 1.1 tag, not before this merge.
   - Details are in ADR-0012, "For release 1.1". Release notes start in `docs/release-notes/v1.1.0.md` (Unreleased).
