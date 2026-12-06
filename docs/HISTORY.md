@@ -350,3 +350,28 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - frontend `npm audit`: 0 vulnerabilities;
   - `go test ./...` (run twice): 31 packages passed; the only failure both times was `TestConfigImport` in `internal/supervisor` (the known local port clash in `.claude/worktrees` checkouts, as for 1.0.0 and 1.0.1). CI decides;
   - up to date: Go 1.27.4 (current stable; `go.mod` has no `replace`, `toolchain` or `godebug` line and is unchanged since `v1.0.1`), cloudflared 2026.12.0 and CRS 4.31.0 are the newest releases; the Dependabot, code-scanning and secret-scanning alert lists are empty (GitHub API); `internal/config`, `keys.json` and `MIN_FROM` (`0.1.0`) are unchanged since `v1.0.1`.
+
+## 1.1 (from 6 Dec 2026)
+
+- **Plan (owner, 6 Dec 2026):** the features after 1.0 ship as four smaller releases:
+  - 1.1: Doctor (ADR-0012), the MCP server (ADR-0011) and EN-32;
+  - 1.2: Tailscale Funnel;
+  - 1.3: notifications and password-protected sites;
+  - 1.4: backups and the app runner.
+- **Doctor made ready for 1.1** (6 Dec 2026, pull request 56):
+  - `origin/main` merged into `claude/doctor-build`, by merge rather than rebase because pull request 58 is stacked on it. Only documents conflicted, and the Wails bindings were generated again.
+  - **EN-32:** a new panel-side check, `upd.unfinished`. It uses setup's own names, now exported from `internal/setup`, and reports:
+    - a stopped update;
+    - `.new` or `.failed` program files;
+    - a missing Settings > Apps entry;
+    - an Apps entry naming another version than the running one.
+
+    Each has Repair as its fix. Repair now removes those leftover files. `.previous` files are not reported, because setup keeps them after every update (S-63).
+  - **Installed-system tests** (`internal/e2e/doctor_test.go`, isolation job):
+    - a clean install;
+    - drift found and fixed by `setup repair`;
+    - a stopped supervisor;
+    - a network trace showing a Doctor run opens no connection outside loopback.
+  - **`code-review` (high):** three findings, fixed.
+  - **`differential-review`:** nothing at Medium or above, and one Low hardening.
+  - Details are in ADR-0012, "For release 1.1". Release notes start in `docs/release-notes/v1.1.0.md` (Unreleased).

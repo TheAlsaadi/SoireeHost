@@ -39,7 +39,7 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-29 | An audit break cannot be explained or acknowledged (proposed) | Med | M |
 | EN-30 | Each audit page re-verifies the whole log under the change lock (proposed) | Low | S |
 | EN-31 | The audit log is never archived (proposed) | Low | M |
-| EN-32 | Nothing reminds the user of an unfinished update (proposed) | Med | S |
+| EN-32 | Nothing reminds the user of an unfinished update (done 6 Dec 2026, for 1.1) | Med | S |
 | EN-33 | CI repeats its test-step PowerShell in nine places (proposed) | Low | S |
 | EN-34 | After an upgrade through the installer window, the running panel stays on the old version (done 6 Dec 2026) | Med | S |
 | EN-35 | The setup window's heading "already installed" shows a focus ring (done 6 Dec 2026) | Low | S |
@@ -269,12 +269,17 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Files:** `internal/audit`, `docs/adr/0006-supervisor-ipc-and-stores.md`
 - **Value / effort:** Low / M. **Earliest:** after 1.0.0. Proposed, not decided.
 
-### EN-32: Doctor reports an unfinished update (proposed)
+### EN-32: Doctor reports an unfinished update (done 6 Dec 2026, for 1.1)
 
 - **Problem:** an update that could not finish its rollback leaves the journal at `rolling_back`, `.previous` or `.failed` files in the program folder, and a "run Repair" message the user may have closed (review findings PR3-1 and PR3-2). Nothing reminds them later.
 - **Change:** a Doctor check (ADR-0012) for a journal, `.previous`, `.failed` or `.new` file in the program folder, and for an Apps entry version that differs from the running version, each with "Run Repair" as its fix.
 - **Files:** the Doctor check list (pull request 56), `internal/setup` (shared names)
 - **Value / effort:** Med / S. **Earliest:** with Doctor, after 1.0.0. Proposed, not decided.
+- **Done (6 Dec 2026, pull request 56, for 1.1):**
+  - Doctor's `upd.unfinished` check runs in the control panel, with setup's own names.
+  - `.previous` files are left out: setup keeps them after every finished update (S-63).
+  - Repair now removes `.new` and `.failed` leftovers, so its fix clears the finding.
+  - See ADR-0012, "For release 1.1".
 
 ### EN-33: One script for the CI "did the test run" checks (proposed)
 
