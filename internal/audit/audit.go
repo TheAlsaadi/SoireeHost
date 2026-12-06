@@ -60,6 +60,28 @@ type Anchor struct {
 	Hash string `json:"hash"`
 }
 
+// Option changes how Open checks the log already on disk.
+type Option func(*openOptions)
+
+type openOptions struct {
+	olderVersion string
+}
+
+// AfterOlderVersion tells Open that version, a SoiréeHost version that
+// predates the anchor, may have appended to the log since the anchor was
+// saved: an update from it is under way, so a rollback to it may have run
+// it on this log (post-Stage 3 review finding PR3-3). Entries that follow
+// the anchor's entry and chain from it are then accepted, and Open anchors
+// the log again with an audit.anchored entry (reason older_version) that
+// names the version and the anchor's sequence number. Everything else is
+// checked as usual: entries cut off the end, a deleted file, a rewritten
+// anchor entry and any break in the chain are still reported. The caller
+// passes this only on the word of something the supervisor's account
+// cannot write (setup's update journal in the program folder).
+func AfterOlderVersion(version string) Option {
+	return func(o *openOptions) { o.olderVersion = version }
+}
+
 // AnchorStore keeps the anchor where those who can rewrite the log file
 // cannot silently rewrite it too. LoadAnchor reports false when there is
 // none yet.
@@ -103,21 +125,26 @@ type Log struct {
 // Open fails only without an anchor store. Everything else it cannot do
 // (read the file, save a first anchor, write the audit.anchored entry) is a
 // break in the report: the supervisor keeps running and says so.
-func Open(path string, anchors AnchorStore) (*Log, Report, error) {
+func Open(path string, anchors AnchorStore, opts ...Option) (*Log, Report, error) {
 	if anchors == nil {
 		return nil, Report{}, errors.New("audit log needs an anchor store")
+	}
+	var o openOptions
+	for _, opt := range opts {
+		opt(&o)
 	}
 	a, hasAnchor, aerr := anchors.LoadAnchor()
 	var want *Anchor
 	if aerr == nil && hasAnchor {
 		want = &a
 	}
-	rep, res, err := verifyFile(path, want)
+	rep, res, err := verifyFileFrom(path, want, o.olderVersion != "")
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		rep.Breaks = append(rep.Breaks, Break{Reason: "the audit file could not be read"})
 	}
 	l := &Log{path: path, anchors: anchors, head: res.last, now: time.Now}
 	var reason string
+	detail := map[string]string{"from_seq": strconv.FormatUint(res.last.Seq, 10)}
 	switch {
 	case aerr != nil:
 		rep.Breaks = append(rep.Breaks, Break{Reason: "the audit anchor could not be read, so removal of the newest entries cannot be ruled out"})
@@ -134,9 +161,16 @@ func Open(path string, anchors AnchorStore) (*Log, Report, error) {
 		// from the newest entry the supervisor wrote, so the break stays in
 		// the file after this start
 		l.head = Anchor{Seq: max(a.Seq, res.last.Seq), Hash: a.Hash}
+	case res.appended:
+		// an older version wrote after the anchor's entry: anchor the log
+		// at its end, and say so in the log itself
+		reason = "older_version"
+		detail["from_seq"] = strconv.FormatUint(a.Seq, 10)
+		detail["version"] = o.olderVersion
 	}
 	if reason != "" {
-		if _, err := l.Append(System, AuditAnchored, map[string]string{"reason": reason, "from_seq": strconv.FormatUint(res.last.Seq, 10)}); err != nil {
+		detail["reason"] = reason
+		if _, err := l.Append(System, AuditAnchored, detail); err != nil {
 			rep.Breaks = append(rep.Breaks, Break{Reason: "the audit log could not be anchored"})
 		}
 	}
@@ -269,31 +303,40 @@ func (r Report) OK() bool { return len(r.Breaks) == 0 }
 type verifyResult struct {
 	last          Anchor // the last entry that verified, or the genesis
 	anchorMatched bool   // the anchor's entry is in the file, unchanged
+	appended      bool   // entries follow it, accepted as an older version's
 }
 
 // verifyFile walks every line and checks the file against want, when there
 // is an anchor. A missing file is reported as removed when the anchor says
 // entries were written, and returns os.ErrNotExist.
 func verifyFile(path string, want *Anchor) (Report, verifyResult, error) {
+	return verifyFileFrom(path, want, false)
+}
+
+// verifyFileFrom is verifyFile; with olderAppends, entries that follow the
+// anchor's entry are accepted (AfterOlderVersion).
+func verifyFileFrom(path string, want *Anchor, olderAppends bool) (Report, verifyResult, error) {
 	f, err := os.Open(path) // #nosec G304 -- the supervisor's own audit file
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			return Report{}, verifyResult{}, err
 		}
-		rep, res := verifyReader(bytes.NewReader(nil), want)
+		rep, res := verifyReader(bytes.NewReader(nil), want, olderAppends)
 		if want != nil && want.Seq > 0 {
 			rep.Breaks = []Break{{Reason: fmt.Sprintf("the audit file is missing, but %d entries were written (it was deleted or moved)", want.Seq)}}
 		}
 		return rep, res, err
 	}
 	defer f.Close() //nolint:errcheck // read-only
-	rep, res := verifyReader(f, want)
+	rep, res := verifyReader(f, want, olderAppends)
 	return rep, res, nil
 }
 
 // verifyReader walks every line. After a break it carries on from the last
-// good entry, so one damaged line does not hide later tampering.
-func verifyReader(r io.Reader, want *Anchor) (Report, verifyResult) {
+// good entry, so one damaged line does not hide later tampering. With
+// olderAppends, entries after the anchor's entry are not a break; they must
+// still chain from it.
+func verifyReader(r io.Reader, want *Anchor, olderAppends bool) (Report, verifyResult) {
 	var rep Report
 	last := Entry{Hash: genesis}
 	matched := want == nil || (want.Seq == 0 && want.Hash == genesis)
@@ -327,10 +370,13 @@ func verifyReader(r io.Reader, want *Anchor) (Report, verifyResult) {
 		}
 		if want != nil && matched && want.Seq < e.Seq && !added {
 			// the anchor names the newest entry written (it is saved before
-			// each write), so nothing may follow it
+			// each write), so nothing may follow it, unless a version that
+			// keeps no anchor wrote it
 			added = true
-			matched = false
-			rep.Breaks = append(rep.Breaks, Break{line, fmt.Sprintf("entry %d was added after the newest entry the supervisor wrote (%d)", e.Seq, want.Seq)})
+			if !olderAppends {
+				matched = false
+				rep.Breaks = append(rep.Breaks, Break{line, fmt.Sprintf("entry %d was added after the newest entry the supervisor wrote (%d)", e.Seq, want.Seq)})
+			}
 		}
 		if want != nil && e.Seq == want.Seq {
 			if e.Hash == want.Hash && !added {
@@ -351,7 +397,7 @@ func verifyReader(r io.Reader, want *Anchor) (Report, verifyResult) {
 	} else if !matched && !rewritten && !added {
 		rep.Breaks = append(rep.Breaks, Break{0, fmt.Sprintf("entry %d, the newest one written, is missing or was changed", want.Seq)})
 	}
-	return rep, verifyResult{last: Anchor{Seq: last.Seq, Hash: last.Hash}, anchorMatched: matched}
+	return rep, verifyResult{last: Anchor{Seq: last.Seq, Hash: last.Hash}, anchorMatched: matched, appended: added && matched}
 }
 
 // List returns up to limit entries with Seq greater than after, oldest first,

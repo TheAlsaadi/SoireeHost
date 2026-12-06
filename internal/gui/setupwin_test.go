@@ -20,15 +20,23 @@ type fakeHost struct {
 	cancelled bool
 	ran       []string // "exe|args" of every elevated run
 	quits     int
+	exe       string // installedExe override
+	stopped   int    // calls of stopRunningPanel
 }
 
 const testInstalledExe = `C:\Program Files\SoireeHost\soireehost.exe`
 
 func (h *fakeHost) serviceInstalled() bool   { return h.installed }
 func (h *fakeHost) installedVersion() string { return h.ver }
-func (h *fakeHost) installedExe() string     { return testInstalledExe }
+func (h *fakeHost) installedExe() string {
+	if h.exe != "" {
+		return h.exe
+	}
+	return testInstalledExe
+}
 func (h *fakeHost) thisExe() (string, error) { return h.self, nil }
 func (h *fakeHost) quit()                    { h.quits++ }
+func (h *fakeHost) stopRunningPanel() bool   { h.stopped++; return true }
 func (h *fakeHost) runElevated(exe, args string) (int, bool, error) {
 	h.ran = append(h.ran, exe+"|"+args)
 	return h.code, h.cancelled, nil

@@ -61,6 +61,10 @@ const (
 	// first start after the upgrade that added it) or its anchor could not
 	// be read (SE-13).
 	AuditAnchored
+	// SecretRemove is written before a saved tunnel token is deleted, and
+	// SecretRemoveFailed if the delete then fails (EN-28).
+	SecretRemove
+	SecretRemoveFailed
 	// MCP (ADR-0011): the switch, calls made through it, refused calls,
 	// approval requests and the user's decisions
 	MCPSet
@@ -93,6 +97,8 @@ var actionNames = [actionEnd]string{
 	SupervisorStop:      "supervisor.stop",
 	WorkerRestart:       "worker.restart",
 	AuditAnchored:       "audit.anchored",
+	SecretRemove:        "secret.remove",
+	SecretRemoveFailed:  "secret.remove.failed",
 	MCPSet:              "mcp.set",
 	MCPCall:             "mcp.call",
 	MCPRefused:          "mcp.refused",

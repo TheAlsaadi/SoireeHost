@@ -88,9 +88,12 @@ export function DecideApproval(id: string, approve: boolean, confirmation: strin
 /**
  * DoctorLocal runs the checks that belong to the control panel: whether the
  * supervisor service runs and answers (svc.supervisor), which must work when
- * it does not, and the three services' configuration (svc.identity), which
- * interactive users may read and the supervisor may not. Both only read, as
- * the signed-in user, without elevation (S-76).
+ * it does not; the three services' configuration (svc.identity), which
+ * interactive users may read and the supervisor may not; and what an
+ * unfinished update left (upd.unfinished, EN-32), from the program folder
+ * and the Settings > Apps entry, which setup owns and the supervisor cannot
+ * name (setup imports it). All only read, as the signed-in user, without
+ * elevation (S-76).
  */
 export function DoctorLocal(): $CancellablePromise<ipc$0.DoctorCheck[]> {
     return $Call.ByID(4114291651).then(($result: any) => {
@@ -171,6 +174,17 @@ export function PutSite(site: config$0.Site, confirmation: string): $Cancellable
 export function RemoveSite(id: string): $CancellablePromise<ipc$0.ConfigResult> {
     return $Call.ByID(1589122908, id).then(($result: any) => {
         return $$createType4($result);
+    });
+}
+
+/**
+ * RemoveTunnelToken deletes the saved tunnel token (EN-28). The control
+ * panel asks the user first; the supervisor records it in the change
+ * history and stops the token tunnel.
+ */
+export function RemoveTunnelToken(): $CancellablePromise<ipc$0.SecretStatusResult> {
+    return $Call.ByID(3630955310).then(($result: any) => {
+        return $$createType9($result);
     });
 }
 

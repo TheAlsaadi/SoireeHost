@@ -71,7 +71,7 @@ One binary, `soireehost.exe`, with its role chosen by the first argument: `gui` 
 | `internal/testutil` | Test helpers only |
 | `internal/e2e` | Tests against an installed system (CI only) |
 | `frontend/` | The control panel: Svelte 5 and TypeScript. `src/screens` are the five screens and the first run, `src/components` the shared pieces, `src/lib` state, the API wrapper and the message catalogue (`lib/i18n/en.ts`, every string), `src/styles` the design tokens and styles. `bindings/` is generated; never edit it by hand |
-| `build/` | Build, fuzz and rule-set scripts; `pecheck` (binary mitigations); `docscheck` (documented tests exist) |
+| `build/` | Build, fuzz and rule-set scripts; `pecheck` (binary mitigations); `docscheck` (documented tests exist); `releasegate` (the release gate refuses a CI run with skipped release tests) |
 | `.semgrep/` | The project's own Semgrep rules, each with its test cases |
 | `docs/` | The plan, threat model, decision records, security checklist, test plan, dependency record, reviews and design screens |
 

@@ -47,11 +47,9 @@ func TestFirstSiteWithinFiveMinutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = call(t, c, ipc.MethodQuickShareStop, ipc.QuickShareParams{SiteID: id}, nil) })
-	ts := waitTunnel(t, c, firstSiteLimit, "a quick share link", func(ts ipc.TunnelStatus) bool {
-		v, ok := quickView(ts, id)
-		return ok && v.URL != "" && v.State == ipc.TunnelConnected
-	})
-	v, _ := quickView(ts, id)
+	// If Cloudflare refuses to make a link, the test skips and the step
+	// reports the timing as not measured, never as met (ci.yml).
+	v := waitQuickLink(t, c, id, firstSiteLimit)
 	for {
 		if code, body, err := fetch(t, v.URL); err == nil && code == 200 && body == page {
 			break

@@ -25,6 +25,7 @@ export interface Api {
   rollback(revision: number, confirmation: string): Promise<ipc.ConfigResult>;
   secretStatus(): Promise<ipc.SecretStatusResult>;
   setTunnelToken(value: string, confirmation: string): Promise<ipc.SecretStatusResult>;
+  removeTunnelToken(): Promise<ipc.SecretStatusResult>;
   exportConfig(): Promise<string>;
   importConfig(text: string): Promise<ipc.ConfigResult>;
   confirmImport(confirmation: string): Promise<ipc.ConfigResult>;
@@ -93,6 +94,7 @@ export async function bindingsApi(): Promise<Api> {
     rollback: (r, c) => Control.Rollback(r, c),
     secretStatus: () => Control.SecretStatus(),
     setTunnelToken: (v, c) => Control.SetTunnelToken(v, c),
+    removeTunnelToken: () => Control.RemoveTunnelToken(),
     exportConfig: () => Control.ExportConfig(),
     importConfig: (t) => Control.ImportConfig(t),
     confirmImport: (c) => Control.ConfirmImport(c),

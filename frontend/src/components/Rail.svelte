@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandMark from "./BrandMark.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n";
   import type { IconName } from "../lib/icons/icons";
@@ -18,7 +19,7 @@
 </script>
 
 <nav class="rail" aria-label={t("nav.label")}>
-  <p class="rail-name">{t("app.name")}</p>
+  <p class="rail-name"><BrandMark size={24} /><span class="rail-name-text">{t("app.name")}</span></p>
   <ul>
     {#each items as item (item.id)}
       <li>

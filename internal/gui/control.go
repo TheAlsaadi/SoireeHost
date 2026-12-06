@@ -138,6 +138,13 @@ func (s *Control) SetTunnelToken(ctx context.Context, value, confirmation string
 	return call[ipc.SecretStatusResult](ctx, s.c, ipc.MethodSecretSet, ipc.SecretSetParams{Name: tunnelTokenName, Value: value, Confirmation: confirmation})
 }
 
+// RemoveTunnelToken deletes the saved tunnel token (EN-28). The control
+// panel asks the user first; the supervisor records it in the change
+// history and stops the token tunnel.
+func (s *Control) RemoveTunnelToken(ctx context.Context) (ipc.SecretStatusResult, error) {
+	return call[ipc.SecretStatusResult](ctx, s.c, ipc.MethodSecretRemove, ipc.SecretRemoveParams{Name: tunnelTokenName})
+}
+
 // tunnelTokenName is the one secret the control panel can set.
 const tunnelTokenName = "tunnel_token"
 

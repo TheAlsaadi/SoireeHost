@@ -25,7 +25,11 @@ function site(id: string, name: string, type: "static" | "proxy", extra: Partial
   };
 }
 
+// ?empty=1 starts with no sites (the first-run screen) and ?token=1 with a
+// tunnel token already set, in the development fake only.
 export function fakeApi(): Api {
+  const query = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+  let tokenSet = query.get("token") === "1";
   const cfg: config.Config = {
     version: 1,
     listen: "127.0.0.1:8787",
@@ -39,6 +43,7 @@ export function fakeApi(): Api {
       site("portfolio", "Old portfolio", "static", { enabled: false }),
     ],
   };
+  if (query.get("empty") === "1") cfg.sites = [];
   let revision = 12;
   let offline = false;
   let mcpOn = true;
@@ -62,7 +67,7 @@ export function fakeApi(): Api {
     update: { state: "idle", last_check: ago(7200) },
     tunnel: {
       offline,
-      token_set: false,
+      token_set: tokenSet,
       service_url: "http://127.0.0.1:8787",
       repair_needed: false,
       tunnels: offline
@@ -149,8 +154,16 @@ export function fakeApi(): Api {
       last_good: revision,
     }),
     rollback: async () => change(),
-    secretStatus: async () => ({ secrets: [{ name: "tunnel_token", set: false }] }),
-    setTunnelToken: async () => ({ secrets: [{ name: "tunnel_token", set: true, set_at: now() }] }),
+    secretStatus: async () => ({ secrets: [{ name: "tunnel_token", set: tokenSet, ...(tokenSet ? { set_at: now() } : {}) }] }),
+    setTunnelToken: async () => {
+      tokenSet = true;
+      return { secrets: [{ name: "tunnel_token", set: true, set_at: now() }] };
+    },
+    removeTunnelToken: async () => {
+      if (!tokenSet) return fail("not_found", "No tunnel token is saved.");
+      tokenSet = false;
+      return { secrets: [{ name: "tunnel_token", set: false }] };
+    },
     exportConfig: async () => JSON.stringify(cfg, null, 2),
     importConfig: async () => fail("confirmation_required", "Confirm.", { token: "e".repeat(32), sentences: ["Importing replaces all your settings: 4 site(s) now, 4 after the import."], expires: now() }),
     confirmImport: async () => change(),
@@ -207,6 +220,7 @@ export function fakeApi(): Api {
     doctorLocal: async () => [
       { id: "svc.supervisor", group: "services", state: "ok", reason: "ok" },
       { id: "svc.identity", group: "services", state: "ok", reason: "ok" },
+      { id: "upd.unfinished", group: "updates", state: "problem", reason: "leftover", params: { count: "2" }, fix: { id: "repair" } },
     ],
     doctorRun: async () => ({
       started: new Date().toISOString(),

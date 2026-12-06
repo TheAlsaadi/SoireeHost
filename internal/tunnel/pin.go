@@ -13,8 +13,8 @@ import (
 // The cloudflared release compiled into this build (S-23, S-71). The values
 // must equal build/cloudflared.lock; TestPinMatchesLock checks that.
 const (
-	CloudflaredVersion = "2026.11.2"
-	CloudflaredSHA256  = "555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113"
+	CloudflaredVersion = "2026.12.0"
+	CloudflaredSHA256  = "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba"
 )
 
 // ExeName is cloudflared's file name in the install folder.

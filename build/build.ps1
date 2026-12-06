@@ -68,6 +68,11 @@ if ($Cloudflared) {
 $tags = $tagList -join ","
 $ldflags = "-s -w -H windowsgui -X github.com/TheAlsaadi/SoireeHost/internal/version.Version=$Version"
 
+# The program's icon, drawn from build/brand/src: a resource object the
+# linker picks up from the package folder. It has no timestamp, so two
+# builds of one commit stay identical.
+Invoke-Step "Generate the program icon" { go run ./build/brand -syso cmd/soireehost/rsrc_windows_amd64.syso }
+
 New-Item -ItemType Directory -Force -Path bin | Out-Null
 Invoke-Step "Build soireehost.exe" {
   go build -trimpath -tags "$tags" -ldflags "$ldflags" -o bin/soireehost.exe ./cmd/soireehost

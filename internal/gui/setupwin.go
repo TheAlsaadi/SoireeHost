@@ -71,6 +71,9 @@ type setupHost interface {
 	thisExe() (string, error)
 	runElevated(exe, args string) (code int, cancelled bool, err error)
 	quit()
+	// stopRunningPanel closes this user's open control panel (another
+	// process than this one) and reports whether there was one (EN-34).
+	stopRunningPanel() bool
 }
 
 // setupState decides the window's mode.
@@ -180,7 +183,11 @@ func (s *Setup) Close() { s.host.quit() }
 
 // afterExit runs when the window has closed: it starts the installed
 // control panel, unelevated, if an install or update asked for that.
-func (s *Setup) afterExit() {
+func (s *Setup) afterExit() { s.relaunchPanel(startPanel) }
+
+// relaunchPanel closes any other open control panel and then starts the
+// installed one with start, if an install or update asked for that.
+func (s *Setup) relaunchPanel(start func(exe string)) {
 	s.mu.Lock()
 	again := s.relaunch
 	s.mu.Unlock()
@@ -191,6 +198,15 @@ func (s *Setup) afterExit() {
 	if _, err := os.Stat(exe); err != nil {
 		return
 	}
+	// An old control panel that is still open holds the installed panel's
+	// single-instance lock: close it first, or the new one would hand over
+	// to it and quit (EN-34). Only once the new program is known to be there.
+	s.host.stopRunningPanel()
+	start(exe)
+}
+
+// startPanel starts the installed control panel.
+func startPanel(exe string) {
 	// a plain, unelevated start of the installed program with a fixed
 	// argument; it opens its own window
 	// #nosec G204 -- the installed program from the known folder, a fixed argument

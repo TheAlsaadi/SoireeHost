@@ -31,8 +31,8 @@ const (
 	GroupSystem     = "system"
 )
 
-// Doctor check ids (ADR-0012 section 2). CheckSupervisor runs in the control
-// panel, the rest in the supervisor.
+// Doctor check ids (ADR-0012 section 2). CheckSupervisor, CheckIdentity and
+// CheckUnfinished run in the control panel, the rest in the supervisor.
 const (
 	CheckSupervisor  = "svc.supervisor"
 	CheckWorkers     = "svc.workers"
@@ -48,6 +48,7 @@ const (
 	CheckOwnTraffic  = "prot.own_traffic"
 	CheckWeakened    = "prot.weakened"
 	CheckUpdates     = "upd.health"
+	CheckUnfinished  = "upd.unfinished" // EN-32
 	CheckAuditChain  = "audit.chain"
 	CheckConfigValid = "cfg.valid"
 	CheckDisk        = "sys.disk"
@@ -84,6 +85,10 @@ const (
 	ReasonFailed      = "failed"       // upd.health
 	ReasonInterrupted = "interrupted"  // upd.health
 	ReasonStale       = "stale"        // upd.health
+	ReasonUpdating    = "updating"     // upd.unfinished: an update runs now
+	ReasonJournal     = "journal"      // upd.unfinished: an update stopped part way
+	ReasonLeftover    = "leftover"     // upd.unfinished: .new or .failed program files
+	ReasonVersion     = "version"      // upd.unfinished: the Apps entry names another version
 	ReasonBroken      = "broken"       // audit.chain
 	ReasonInvalid     = "invalid"      // cfg.valid
 	ReasonRestored    = "restored"     // cfg.valid

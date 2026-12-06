@@ -48,6 +48,7 @@ export const REASONS: Record<string, string[]> = {
   "prot.own_traffic": ["ok", "blocking"],
   "prot.weakened": ["ok", "lan", "headers", "listing", "well_known"],
   "upd.health": ["ok", "off", "failed", "interrupted", "stale"],
+  "upd.unfinished": ["ok", "updating", "journal", "leftover", "missing", "version"],
   "audit.chain": ["ok", "broken"],
   "cfg.valid": ["ok", "invalid", "restored"],
   "sys.disk": ["ok", "low"],

@@ -31,7 +31,8 @@ import (
 //	1.0.0.exe       installed first (setuptesthooks)
 //	1.1.0.exe       a good update (setuptesthooks)
 //	1.2.0-fail.exe  1.2.0 whose supervisor refuses to start (updatetestfail)
-//	1.2.0.exe       a good 1.2.0, for the interrupted update
+//	1.2.0.exe       a good 1.2.0, for the interrupted update (setuptesthooks:
+//	                its repair reports the services at a rollback's handover)
 const updateBins = `C:\soireehost-ci\upd`
 
 // stageUpdate writes a manifest and program into the updates folder as the
@@ -119,17 +120,24 @@ func sign(t *testing.T, ver string, exe []byte, priv ed25519.PrivateKey) []byte 
 // returns its exit code.
 func runSetup(t *testing.T, env []string, args ...string) setup.Code {
 	t.Helper()
+	code, _ := runSetupOut(t, env, args...)
+	return code
+}
+
+// runSetupOut is runSetup that also returns what setup printed.
+func runSetupOut(t *testing.T, env []string, args ...string) (setup.Code, string) {
+	t.Helper()
 	cmd := exec.CommandContext(t.Context(), layout(t).Exe(), append([]string{"setup"}, args...)...) // #nosec G204 -- the installed program with fixed test arguments
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		t.Logf("setup %v exited %d: %s", args, ee.ExitCode(), out)
-		return setup.Code(ee.ExitCode())
+		return setup.Code(ee.ExitCode()), string(out)
 	}
 	if err != nil {
 		t.Fatalf("setup %v: %v", args, err)
 	}
-	return setup.CodeOK
+	return setup.CodeOK, string(out)
 }
 
 func hashOf(t *testing.T, path string) string {

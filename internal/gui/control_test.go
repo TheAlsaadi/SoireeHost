@@ -80,6 +80,24 @@ func TestTunnelTokenIsWriteOnly(t *testing.T) {
 	}
 }
 
+// EN-28: Remove token asks the supervisor to delete the tunnel token and
+// nothing else, and passes its answer back unchanged.
+func TestRemoveTunnelToken(t *testing.T) {
+	f := &fakeSupervisor{answer: func(string, any) (any, error) {
+		return ipc.SecretStatusResult{Secrets: []ipc.SecretStatus{{Name: "tunnel_token", Set: false}}}, nil
+	}}
+	res, err := NewControl(f).RemoveTunnelToken(t.Context())
+	if err != nil || len(res.Secrets) != 1 || res.Secrets[0].Set {
+		t.Fatalf("RemoveTunnelToken: %+v %v", res, err)
+	}
+	if len(f.calls) != 1 || f.calls[0] != ipc.MethodSecretRemove {
+		t.Fatalf("calls %v", f.calls)
+	}
+	if p, ok := f.params[0].(ipc.SecretRemoveParams); !ok || p.Name != "tunnel_token" {
+		t.Fatalf("params %#v", f.params[0])
+	}
+}
+
 // The supervisor's error reaches the UI whole, with its confirmation offer
 // and worker detail; anything else becomes a plain "unavailable".
 func TestMarshalError(t *testing.T) {

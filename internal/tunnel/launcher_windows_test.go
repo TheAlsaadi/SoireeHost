@@ -221,6 +221,30 @@ func TestLauncherTokenNeverLeaks(t *testing.T) {
 	}
 }
 
+// TestLauncherStopsTokenTunnelWhenTokenRemoved (EN-28): once the token is
+// removed the supervisor sends a plan without one, and the running token
+// tunnel stops, exactly as if no token had ever been set.
+func TestLauncherStopsTokenTunnelWhenTokenRemoved(t *testing.T) {
+	h := start(t, "token", nil)
+	p := plan()
+	p.Token = testToken(t)
+	if err := h.l.Apply(p); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t, "a connected token tunnel", func(r ipc.TunnelReport) bool {
+		st, ok := one(r)
+		return ok && st.Kind == ipc.TunnelKindToken && st.State == ipc.TunnelConnected
+	})
+	p.Token = ""
+	if err := h.l.Apply(p); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t, "no tunnels once the token is gone", func(r ipc.TunnelReport) bool { return len(r.Tunnels) == 0 })
+	if snap := h.l.Snapshot(); len(snap.Tunnels) != 0 {
+		t.Fatalf("a tunnel is still running: %+v", snap)
+	}
+}
+
 // TestLauncherRefusesTamperedBinary (S-23): a cloudflared whose hash does
 // not match the pin never runs, and the tunnel reports Repair needed.
 func TestLauncherRefusesTamperedBinary(t *testing.T) {

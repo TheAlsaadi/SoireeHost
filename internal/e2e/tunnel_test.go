@@ -174,30 +174,11 @@ func publishTestSite(t *testing.T, c *ipc.Client, body string) string {
 func TestQuickShareOverInternet(t *testing.T) {
 	waitAllRunning(t)
 	c := control(t)
-	if err := call(t, c, ipc.MethodTunnelOffline, ipc.OfflineParams{Offline: false}, nil); err != nil {
-		t.Fatal(err)
-	}
-	const page = "SOIREEHOST-PHASE3-QUICK-SHARE"
-	id := publishTestSite(t, c, page)
-	var res ipc.ConfigResult
-	if err := call(t, c, ipc.MethodQuickShareStart, ipc.QuickShareParams{SiteID: id}, &res); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = call(t, c, ipc.MethodQuickShareStop, ipc.QuickShareParams{SiteID: id}, nil) })
-	var port int
-	for _, s := range res.Config.Sites {
-		if s.ID == id && s.QuickShare != nil {
-			port = s.QuickShare.Port
-		}
-	}
-	if port == 0 {
-		t.Fatalf("no quick share port in %+v", res.Config.Sites)
-	}
-	ts := waitTunnel(t, c, 3*time.Minute, "a quick share link", func(ts ipc.TunnelStatus) bool {
-		v, ok := quickView(ts, id)
-		return ok && v.URL != "" && v.State == ipc.TunnelConnected
-	})
-	v, _ := quickView(ts, id)
+	// the CI run's one shared link (quickshare_test.go); skips if Cloudflare
+	// refuses to make one
+	ss, v := sharedQuickShare(t, c)
+	const page = sharedPage
+	port := ss.Port
 	if !v.Temporary || v.Label != ipc.QuickShareLabel || !strings.HasSuffix(v.URL, ".trycloudflare.com") {
 		t.Fatalf("view %+v (S-51)", v)
 	}
@@ -255,11 +236,8 @@ func TestPhoneCheck(t *testing.T) {
 	if err := call(t, c, ipc.MethodQuickShareStart, ipc.QuickShareParams{SiteID: id}, nil); err != nil {
 		t.Fatal(err)
 	}
-	ts := waitTunnel(t, c, 3*time.Minute, "a quick share link", func(ts ipc.TunnelStatus) bool {
-		v, ok := quickView(ts, id)
-		return ok && v.URL != "" && v.State == ipc.TunnelConnected
-	})
-	v, _ := quickView(ts, id)
+	// its own link, in its own process, which must outlive this test
+	v := waitQuickLink(t, c, id, 3*time.Minute)
 	deadline := time.Now().Add(3 * time.Minute)
 	for {
 		code, body, err := fetch(t, v.URL)
@@ -425,11 +403,12 @@ func scan(t *testing.T, ip string) []int {
 func TestTamperedCloudflaredRefused(t *testing.T) {
 	waitAllRunning(t)
 	c := control(t)
-	id := publishTestSite(t, c, "TAMPER-CHECK")
-	if err := call(t, c, ipc.MethodQuickShareStart, ipc.QuickShareParams{SiteID: id}, nil); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = call(t, c, ipc.MethodQuickShareStop, ipc.QuickShareParams{SiteID: id}, nil) })
+	// It needs a running cloudflared, not a link, so it uses the shared quick
+	// share without waiting for one, and ends it: the last test that uses one.
+	// Putting the file back restarts cloudflared, which asks for one more
+	// link (quickshare_test.go).
+	id := ensureSharedShare(t, c).ID
+	t.Cleanup(func() { releaseSharedShare(c) })
 	waitTunnel(t, c, 2*time.Minute, "the share running", func(ts ipc.TunnelStatus) bool {
 		v, ok := quickView(ts, id)
 		return ok && v.State != ipc.TunnelStarting

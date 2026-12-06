@@ -65,6 +65,8 @@ Supply-chain-risk-auditor pass (S-75), 15 Nov 2026, over `go.mod` (7 direct depe
 
 Also vendored as data: 26 icons of Fluent System Icons (Microsoft, MIT), path data only, from commit `67e6dec1ee956af3ab4c746a2b3bb6a2e5520a44` of `microsoft/fluentui-system-icons` (owner decision of 15 Nov 2026), in `docs/design/phase5-static/icons.svg` and `frontend/src/lib/icons/icons.ts`. No npm package.
 
+Also used as artwork, in the documentation only: the outlines of the words "SoiréeHost" and "Local Hosting Control Center" set in Space Grotesk Medium (The Space Grotesk Project Authors, SIL Open Font License 1.1), from `fonts/ttf/static/SpaceGrotesk-Medium.ttf` at commit `03507d024a01282884232081fc6011c09ff4e849` of `floriankarsten/space-grotesk` (SHA-256 `3183b7eb0b4241476360e2cd8e527868616cc16d3ce332c4376505989b772b44`; owner decision of 5 Dec 2026). They were converted to paths once, in `build/brand/src/wordmark.svg`, and appear in `docs/brand/lockup-*.svg` (the README). The font file is not in the repository and nothing in the program uses it (ADR-0018). The logo's own drawing (`build/brand/src`) is the project's.
+
 ### Vendored rule set (data, not code)
 
 | Data | Version | Licence | Why |

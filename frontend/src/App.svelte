@@ -21,6 +21,9 @@
   // the site a screen opens on when another screen sends the user there
   let focusSite = $state("");
   let firstRunDone = $state(false);
+  // First run sent the user to Settings to set a tunnel token (EN-4); the
+  // first-run screen stays mounted, hidden, so nothing typed is lost.
+  let firstRunParked = $state(false);
   let dropped = $state("");
   // install, upgrade and uninstall windows (ADR-0010); undefined until known
   let setup = $state<gui.SetupState | undefined>();
@@ -85,7 +88,10 @@
     <div class="main">
       <StatusLine />
       {#if showFirstRun}
-        <FirstRun initialFolder={dropped} ondone={() => (firstRunDone = true)} />
+        <FirstRun initialFolder={dropped} visible={!firstRunParked} onsettings={() => (firstRunParked = true)} ondone={() => (firstRunDone = true)} />
+        {#if firstRunParked}
+          <Settings onreturn={() => (firstRunParked = false)} />
+        {/if}
       {:else if screen === "sites"}
         <Sites bind:droppedFolder={dropped} initialSite={focusSite} />
       {:else if screen === "activity"}

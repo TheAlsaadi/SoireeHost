@@ -22,7 +22,7 @@ func TestInterruptedUpdateIsReported(t *testing.T) {
 	if s.updateInterrupted() {
 		t.Fatal("a journal an update is still writing is reported interrupted")
 	}
-	old := time.Now().Add(-updateStalled - time.Minute)
+	old := time.Now().Add(-UpdateStalled - time.Minute)
 	if err := os.Chtimes(journal, old, old); err != nil {
 		t.Fatal(err)
 	}

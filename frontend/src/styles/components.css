@@ -50,6 +50,12 @@
   max-inline-size: 40rem;
 }
 
+.return-panel {
+  margin-inline: var(--space-6);
+  margin-block-end: var(--space-4);
+  max-inline-size: 40rem;
+}
+
 .first-panel h2 {
   margin: 0;
   font-size: var(--text-body);

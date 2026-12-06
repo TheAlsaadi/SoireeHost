@@ -3,13 +3,18 @@ package gui
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/TheAlsaadi/SoireeHost/internal/ipc"
+	"github.com/TheAlsaadi/SoireeHost/internal/setup"
 	"github.com/TheAlsaadi/SoireeHost/internal/svccheck"
 	"github.com/TheAlsaadi/SoireeHost/internal/winsec"
 )
 
-const testExe = `C:\Program Files\SoireeHost\soireehost.exe`
+const (
+	testExe     = `C:\Program Files\SoireeHost\soireehost.exe`
+	testVersion = "1.1.0"
+)
 
 func healthy(name string) (svccheck.Got, error) {
 	for _, w := range svccheck.Expected() {
@@ -36,13 +41,17 @@ func okLocal() doctorLocal {
 		running: func(string) (bool, error) { return true, nil },
 		read:    healthy,
 		exe:     func() (string, error) { return testExe, nil },
+		leftovers: func(string, time.Time) (setup.UpdateLeftovers, error) {
+			return setup.UpdateLeftovers{}, nil
+		},
+		appsVersion: func() (string, error) { return testVersion, nil },
 	}
 }
 
 // The panel's own checks: svc.supervisor reports a stopped or silent
 // supervisor with Repair, and svc.identity a service that differs.
 func TestDoctorLocal(t *testing.T) {
-	answer := func(string, any) (any, error) { return ipc.StatusResult{State: "running"}, nil }
+	answer := func(string, any) (any, error) { return ipc.StatusResult{State: "running", Version: testVersion}, nil }
 	silent := func(string, any) (any, error) { return nil, errors.New("pipe busy") }
 	tests := []struct {
 		name          string
@@ -83,7 +92,8 @@ func TestDoctorLocal(t *testing.T) {
 				tc.local(&c.doctor)
 			}
 			r := c.DoctorLocal(t.Context())
-			if len(r) != 2 || r[0].ID != ipc.CheckSupervisor || r[1].ID != ipc.CheckIdentity || r[0].Group != ipc.GroupServices {
+			if len(r) != 3 || r[0].ID != ipc.CheckSupervisor || r[1].ID != ipc.CheckIdentity || r[0].Group != ipc.GroupServices ||
+				r[2].ID != ipc.CheckUnfinished || r[2].Group != ipc.GroupUpdates {
 				t.Fatalf("%+v", r)
 			}
 			if r[0].State != tc.sup[0] || r[0].Reason != tc.sup[1] {
@@ -98,6 +108,100 @@ func TestDoctorLocal(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// EN-32: upd.unfinished reports an update that did not finish, with Repair,
+// from setup's own names, and never reports OK when it could not look.
+func TestDoctorUnfinished(t *testing.T) {
+	now := time.Now()
+	left := func(u setup.UpdateLeftovers, err error) func(*doctorLocal) {
+		return func(l *doctorLocal) {
+			l.leftovers = func(dir string, at time.Time) (setup.UpdateLeftovers, error) {
+				if dir != `C:\Program Files\SoireeHost` || !at.Equal(now) {
+					t.Errorf("looked in %q at %v", dir, at)
+				}
+				return u, err
+			}
+		}
+	}
+	apps := func(v string, err error) func(*doctorLocal) {
+		return func(l *doctorLocal) { l.appsVersion = func() (string, error) { return v, err } }
+	}
+	tests := []struct {
+		name    string
+		local   func(*doctorLocal)
+		running string
+		state   string
+		reason  string
+		params  map[string]string
+	}{
+		{"clean", nil, testVersion, ipc.DoctorOK, ipc.ReasonOK, nil},
+		{"update running", left(setup.UpdateLeftovers{Journal: true, Files: 1}, nil), "1.0.2", ipc.DoctorNote, ipc.ReasonUpdating, nil},
+		{"update stopped", left(setup.UpdateLeftovers{Journal: true, Stalled: true}, nil), testVersion, ipc.DoctorProblem, ipc.ReasonJournal, nil},
+		{"files left", left(setup.UpdateLeftovers{Files: 2}, nil), testVersion, ipc.DoctorProblem, ipc.ReasonLeftover, map[string]string{"count": "2"}},
+		{"folder unreadable", left(setup.UpdateLeftovers{}, errors.New("access denied")), testVersion, ipc.DoctorUnknown, ipc.ReasonUnreadable, nil},
+		{"not the installed copy", func(l *doctorLocal) { l.exe = func() (string, error) { return "", errNotInstalled } }, testVersion,
+			ipc.DoctorUnknown, ipc.ReasonUnreadable, nil},
+		{"no Apps entry", apps("", setup.ErrNoAppsEntry), testVersion, ipc.DoctorProblem, ipc.ReasonMissing, nil},
+		{"Apps entry unreadable", apps("", errors.New("access denied")), testVersion, ipc.DoctorUnknown, ipc.ReasonUnreadable, nil},
+		{"Apps entry older", apps("1.0.2", nil), testVersion, ipc.DoctorProblem, ipc.ReasonVersion,
+			map[string]string{"installed": "1.0.2", "running": testVersion}},
+		{"Apps entry newer", apps("1.2.0", nil), testVersion, ipc.DoctorProblem, ipc.ReasonVersion,
+			map[string]string{"installed": "1.2.0", "running": testVersion}},
+		{"Apps entry not a version", apps("<b>1</b>", nil), testVersion, ipc.DoctorUnknown, ipc.ReasonUnreadable, nil},
+		{"supervisor silent", nil, "", ipc.DoctorUnknown, ipc.ReasonUnavailable, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			l := okLocal()
+			if tc.local != nil {
+				tc.local(&l)
+			}
+			var st *ipc.StatusResult
+			if tc.running != "" {
+				st = &ipc.StatusResult{Version: tc.running}
+			}
+			r, ok := checkUnfinished(l, st, now)
+			if !ok || r.ID != ipc.CheckUnfinished || r.Group != ipc.GroupUpdates || r.State != tc.state || r.Reason != tc.reason {
+				t.Fatalf("%+v", r)
+			}
+			if len(r.Params) != len(tc.params) {
+				t.Fatalf("params %v", r.Params)
+			}
+			for k, v := range tc.params {
+				if r.Params[k] != v {
+					t.Fatalf("params %v", r.Params)
+				}
+			}
+			wantFix := r.State == ipc.DoctorProblem
+			if (r.Fix != nil) != wantFix || (wantFix && r.Fix.ID != ipc.FixRepair) {
+				t.Fatalf("fix %+v", r.Fix)
+			}
+		})
+	}
+}
+
+// A stopped update the supervisor already reports as interrupted
+// (upd.health) gives no second result here: one cause, one Problem.
+func TestDoctorUnfinishedDefersToUpdateHealth(t *testing.T) {
+	l := okLocal()
+	stalled := setup.UpdateLeftovers{Journal: true, Stalled: true, Files: 1}
+	l.leftovers = func(string, time.Time) (setup.UpdateLeftovers, error) { return stalled, nil }
+	st := &ipc.StatusResult{Version: testVersion, Update: ipc.UpdateStatus{State: ipc.UpdateInterrupted}}
+	if r, ok := checkUnfinished(l, st, time.Now()); ok {
+		t.Fatalf("a second result for an update upd.health reports: %+v", r)
+	}
+	c := NewControl(&fakeSupervisor{answer: func(string, any) (any, error) { return *st, nil }})
+	c.doctor = l
+	for _, r := range c.DoctorLocal(t.Context()) {
+		if r.ID == ipc.CheckUnfinished {
+			t.Fatalf("DoctorLocal kept the row: %+v", r)
+		}
+	}
+	// the supervisor does not report it (it did not answer): the row stays
+	if r, ok := checkUnfinished(l, nil, time.Now()); !ok || r.Reason != ipc.ReasonJournal {
+		t.Fatalf("%+v %v", r, ok)
 	}
 }
 
