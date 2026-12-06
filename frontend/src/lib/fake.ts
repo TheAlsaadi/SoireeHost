@@ -55,6 +55,13 @@ export function fakeApi(): Api {
       requested_at: ago(120),
       expires: new Date(Date.now() + 8 * 60_000).toISOString(),
     },
+    {
+      id: "9a2b7d6e8f4f1c0e9a2b7d6e8f4f1c0e",
+      method: "site.put",
+      summary: 'Change the site "Notes API" (notes-api): firewall = {"mode":"off","paranoia_level":1}; proxy = {"target":"127.0.0.1:8080","allow_lan":false}.',
+      requested_at: ago(60),
+      expires: new Date(Date.now() + 9 * 60_000).toISOString(),
+    },
   ];
   const result = (): ipc.ConfigResult => ({ revision, config: structuredClone(cfg), warnings: ['Site "notes-api" is set to Detect only: attacks are logged but not blocked.'] });
   const status = (): ipc.StatusResult => ({
