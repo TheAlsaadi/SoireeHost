@@ -90,7 +90,10 @@ func requireInstalledCopy(l Layout) error {
 // installedVersion reads DisplayVersion from the Apps entry, or "" if there
 // is none (nothing installed, or an install from before Phase 6).
 func installedVersion() string {
-	v, _ := AppsEntryVersion()
+	v, err := AppsEntryVersion()
+	if err != nil {
+		return ""
+	}
 	return v
 }
 
