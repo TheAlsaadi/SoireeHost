@@ -29,7 +29,7 @@ The mark is one fixed drawing in every theme, like any program icon: a dark tile
 
 ### Drawings per size
 
-The program's icon (taskbar, title bar, Explorer, Settings > Apps) and the control panel are one design at every size: the full drawing of `mark.svg`. Below 40 px the same geometry and colours are used with the smallest details left out, never a different style (amended 6 Dec 2026, after the owner saw the blocky pixel-grid drawing in the title bar and preferred the taskbar's full one):
+The program's icon (taskbar, title bar, Explorer, Settings > Apps) and the control panel are one design at every size: the full drawing of `mark.svg`. Below 40 px the same geometry and colours are used with the smallest details left out, never a different style (amended 6 Dec 2026, after the owner saw the blocky pixel-grid drawing in the title bar and preferred the taskbar's full one; the owner approved the redrawn icon set and the panel header the same day):
 
 | Source | Used at | Content |
 | --- | --- | --- |
