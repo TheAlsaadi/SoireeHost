@@ -35,7 +35,7 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-25 | A few very long files and functions | Low | M |
 | EN-26 | CI tests depend on the trycloudflare quick-tunnel service (proposed) | Med | M |
 | EN-27 | CI runs the slowest installed tests every time (proposed) | Low | S |
-| EN-28 | A saved tunnel token cannot be removed from the app (done 6 Dec 2026, release 1.0.2; screen awaiting the owner's approval) | Med | S |
+| EN-28 | A saved tunnel token cannot be removed from the app (done 6 Dec 2026, release 1.0.2, screen approved by the owner) | Med | S |
 | EN-29 | An audit break cannot be explained or acknowledged (proposed) | Med | M |
 | EN-30 | Each audit page re-verifies the whole log under the change lock (proposed) | Low | S |
 | EN-31 | The audit log is never archived (proposed) | Low | M |
@@ -246,7 +246,7 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** a **Remove token** button in Settings, with a confirmation, recorded in the change history. Screen change: needs the owner's approval.
 - **Files:** `frontend/` (Settings), `internal/ipc`, `internal/supervisor`, `internal/secrets`
 - **Value / effort:** Med / S. **Earliest:** after 1.0.0.
-- **Status:** done on 6 Dec 2026 for release 1.0.2; the screen awaits the owner's approval (screenshots in `docs/design/en-28-remove-token/`). A new control method, `secret.remove`, deletes the token's `.bin` and `.json` pair, records `secret.remove` with the caller's SID before the delete (refused if it cannot be recorded), and pushes a tunnel plan without a token, so the token tunnel stops and sites on the permanent address show as not online, as if no token had been set; quick shares keep running. Settings shows **Remove token** beside **Replace token** only while a token is saved, and asks first in a dialog. ADR-0006 and ADR-0007 amended. Tests: `secrets` `TestRemoveDeletesThePair`, `supervisor` `TestSecretRemove*` and `TestConcurrentSecretRemoves`, `tunnel` `TestLauncherStopsTokenTunnelWhenTokenRemoved`, `frontend/src/screens/Settings.test.ts`.
+- **Status:** done on 6 Dec 2026 for release 1.0.2, pull request 90; the owner approved the screen on 6 Dec 2026 ("Approve both"; screenshots in `docs/design/en-28-remove-token/`). A new control method, `secret.remove`, deletes the token's `.bin` and `.json` pair, records `secret.remove` with the caller's SID before the delete (refused if it cannot be recorded), and pushes a tunnel plan without a token, so the token tunnel stops and sites on the permanent address show as not online, as if no token had been set; quick shares keep running. Settings shows **Remove token** beside **Replace token** only while a token is saved, and asks first in a dialog. ADR-0006 and ADR-0007 amended. Tests: `secrets` `TestRemoveDeletesThePair`, `supervisor` `TestSecretRemove*` and `TestConcurrentSecretRemoves`, `tunnel` `TestLauncherStopsTokenTunnelWhenTokenRemoved`, `frontend/src/screens/Settings.test.ts`.
 
 ### EN-29: Explain an audit break (proposed)
 
