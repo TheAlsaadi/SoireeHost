@@ -164,6 +164,8 @@ Measured for the MCP server: `github.com/modelcontextprotocol/go-sdk` v1.8.0, th
 
 **Decision: not adopted.** The role needs `initialize`, `ping`, `tools/list` and `tools/call` over newline-delimited stdio, about 300 lines in `internal/mcp`, with a 1 MiB cap per message and the standard library's strict decoding, fuzzed by `FuzzHandle`. The SDK would add six modules, an `unsafe` JSON decoder on untrusted input and a whole HTTP and OAuth stack to a role that must never speak HTTP (rule 6). No dependency was added, so there is no new licence or supply-chain surface; `govulncheck -tags no_fs_access ./...` on the branch, 29 Nov 2026: no vulnerabilities found. Revisit if the protocol grows features the role needs (it uses none of resources, prompts, sampling or elicitation).
 
+Checked again for release 1.1 (6 Dec 2026): the MCP server still adds no module (`go.mod` is unchanged against Doctor's branch). The specification's newest revision is 2026-07-28, which removed `initialize`. The role offers the revisions that open with `initialize` (2025-03-26 to 2025-11-25), and clients that also speak 2026-07-28 fall back to them (ADR-0011, build record).
+
 ## Watch list
 
 - `github.com/mholt/caddy-ratelimit`: not adopted (ADR-0005). Its only tag is v0.1.0 from August 2024; the rate limiter is in-house. Revisit if it starts tagging releases.
