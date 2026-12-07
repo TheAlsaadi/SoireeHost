@@ -43,6 +43,8 @@ Items are ranked by value over effort. Value: High, Med or Low. Effort: S (a few
 | EN-33 | CI repeats its test-step PowerShell in nine places (proposed) | Low | S |
 | EN-34 | After an upgrade through the installer window, the running panel stays on the old version (done 6 Dec 2026) | Med | S |
 | EN-35 | The setup window's heading "already installed" shows a focus ring (done 6 Dec 2026) | Low | S |
+| EN-36 | MCP approval requests show changed settings as raw JSON (proposed) | Med | M |
+| EN-37 | An AI app's quick share request for a site that is off can only fail, and the app is not told why (proposed for 1.2) | Med | S |
 
 No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, Svelte or PowerShell sources.
 
@@ -310,3 +312,14 @@ No `TODO`, `FIXME`, `XXX` or `HACK` comments were found in the Go, TypeScript, S
 - **Change:** build the approval sentence from the panel's own words for each setting (for example "Firewall: off (was Block)", "Proxy target: 127.0.0.1:8080"), keep the values exact, and keep the whole call shown somewhere for those who want it. The supervisor's summary would then carry structured fields, not one sentence. Screen change: needs the owner's approval.
 - **Files:** `internal/supervisor/approvals.go`, `internal/ipc/mcp.go`, `frontend/src/screens/Settings.svelte`, `frontend/src/lib/i18n/en.ts`
 - **Value / effort:** Med / M. **Earliest:** after 1.1. Proposed, not decided. The owner approved the 1.1 screen with the raw form ("Approve as is", 6 Dec 2026).
+
+### EN-37: A doomed MCP request is accepted, and its failure has no reason (proposed)
+
+- **Problem:** seen in the check with Claude Desktop (7 Dec 2026, S-38):
+  - a quick share request for a site that is turned off is accepted and shown to the owner, so approving it can only fail ("Turn the site on before sharing it.");
+  - after an approved call fails, `approval_status` tells the AI app only `failed`, not why.
+- **Change:**
+  - refuse the request up front with the same reason, and keep the check when the owner approves, because the site can be turned off in between;
+  - return the reason of a failed approval through `approval_status`: a closed-set code or the supervisor's own sentence, never a secret or strangers' text (S-39).
+- **Files:** `internal/supervisor/approvals.go`, `internal/ipc/mcp.go`, `internal/mcp/tools.go`
+- **Value / effort:** Med / S. **Earliest:** 1.2. Proposed, not decided.

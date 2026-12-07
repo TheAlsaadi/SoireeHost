@@ -1,14 +1,16 @@
 # Hand-over
 
-Status for fresh sessions after the first release, 7 Dec 2026 (the soak, rc.1, 1.0.0, 1.0.1 and 1.0.2 are over; their record is in `docs/HISTORY.md`). Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep it short and current; delete it when it stops earning its place.
+Status for fresh sessions after `v1.1.0`, 7 Dec 2026 (the record of the soak, rc.1 and every release is in `docs/HISTORY.md`). Read this after `CLAUDE.md`, then load the `soireehost-conventions` skill before changing code. Keep it short and current; delete it when it stops earning its place.
 
 ## 1. Current state (7 Dec 2026)
 
-- Phases 0 to 7 are done. Released: **`v1.0.0`** (5 Dec 2026), **`v1.0.1`** (6 Dec 2026, tag on `f9c3fda`) and **`v1.0.2`** (published 6 Dec 2026, 2026-12-06T12:36:00Z): https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.0.2. Tag `v1.0.2` on `78691a3`, release run 47647999462. `releases/latest` names 1.0.2.
-- **S-64 is Pass** (6 Dec 2026): the owner's in-app update from 1.0.0 to 1.0.1 kept the site, token and settings (`docs/SECURITY_CHECKLIST.md`, `docs/HISTORY.md`, 1.0.1). No result of the in-app update from 1.0.1 to 1.0.2 or of the EN-34 check is recorded in the repository.
-- **1.1.0 is prepared** (7 Dec 2026): Doctor with EN-32 (pull request 56), the MCP server, off by default (58), the owner's VM checks (92: S-37 and S-77 Pass) and Doctor's stopped-service wording (93). Notes: `docs/release-notes/v1.1.0.md`; checklist: `docs/RELEASE_CHECKLIST.md`; pre-tag checks: `docs/HISTORY.md` ("1.1"). **Next:** the owner tags `v1.1.0` on the merge commit of the preparation pull request (after its CI is green and the release gate passes on it), approves the `release` environment, publishes the draft, then runs the in-app update from 1.0.2 to 1.1.0 on their PC, then the real AI app check with Claude Desktop (S-38, Partial until then; steps in pull request 58).
+- Phases 0 to 7 are done. Latest release: **`v1.1.0`** (Doctor with EN-32, and the MCP server, off by default), published 7 Dec 2026: https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.1.0. Tag `v1.1.0` on `9d3508b`, release run 47782595842. `releases/latest` names 1.1.0. Before it: `v1.0.0` (5 Dec 2026), `v1.0.1` and `v1.0.2` (6 Dec 2026).
+- **S-64 and S-38 are Pass** (7 Dec 2026): the owner's in-app updates from 1.0.1 to 1.0.2 to 1.1.0 kept the site and token, and the check with Claude Desktop passed (`docs/SECURITY_CHECKLIST.md`, `docs/HISTORY.md`, 1.1).
+- **Next:** build 1.2, Tailscale Funnel (section 2).
 - **Open:**
-  - EN-36 (approval requests in plain words, proposed) and the rest of `docs/BACKLOG.md`;
+  - EN-37 (a quick share request for a site that is off can only fail, and the AI app is not told why; proposed for 1.2), EN-36 (approval requests in plain words, proposed) and the rest of `docs/BACKLOG.md`;
+  - not recorded: the EN-34 check with a real panel, and Doctor on the owner's PC after the update to 1.1.0;
+  - at the time of the check, MCP was still on on the owner's PC (`docs/RELEASE_CHECKLIST.md` suggests leaving it off; the owner's choice);
   - MCP revision 2026-07-28 (it has no `initialize`) is left for later; 1.1 offers 2025-03-26 to 2025-11-25 (ADR-0011, build record);
   - the quick share time in the VM was 7m22s on battery (38 s in CI); look again on a plugged-in PC if the VM allows (VirtualBox stalls with Memory integrity on).
 - The VM "SoireeHost-check" is restored to its "clean" snapshot and powered off. Evidence of the VM checks is on the owner's PC under `C:\Users\moham\SoireeHost-review-artifacts` (`rc1-vm`, `v1-vm`).
@@ -19,8 +21,8 @@ ADR-0011 to ADR-0017 (`docs/adr/`) are all **Accepted** (owner, 28 Nov 2026), as
 
 | Release | Items | ADR | State |
 | --- | --- | --- | --- |
-| 1.1 | Doctor and EN-32; MCP server | 0012, 0011 | Merged (pull requests 56, 58, 93); VM checks passed (92); prepared for the tag |
-| 1.2 | Tailscale Funnel (perhaps a private tailnet mode) | 0013 | **The next build**, after 1.1 is published; see the upstream issue below |
+| 1.1 | Doctor and EN-32; MCP server | 0012, 0011 | **Released** 7 Dec 2026 (`v1.1.0`); VM checks, in-app update and Claude Desktop check passed |
+| 1.2 | Tailscale Funnel (perhaps a private tailnet mode) | 0013 | **The next build**; see the upstream issue below |
 | 1.3 | Notifications; password-protected sites | 0014, 0015 | Design; toast spike passed 29 Nov 2026 (`build/spikes/toast/`); amendment to ADR-0014 section 6 (shortcut and in-process click handler) accepted by the owner |
 | 1.4 | Scheduled backups; app runner | 0016, 0017 | Design |
 
