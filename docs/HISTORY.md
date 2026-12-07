@@ -411,3 +411,14 @@ Pull request numbers refer to `github.com/TheAlsaadi/SoireeHost`. "Isolation" is
   - frontend `npm audit`: 0 vulnerabilities;
   - `go test ./...`: 33 packages passed; the only failure was `TestConfigImport` in `internal/supervisor` (the known local port clash in `.claude/worktrees` checkouts, as for 1.0.0 to 1.0.2). CI decides;
   - up to date: Go 1.27.4 (current stable; `go.mod` has no `replace`, `toolchain` or `godebug` line and is unchanged since `v1.0.2`), cloudflared 2026.12.0 and CRS 4.31.0 are the newest releases; the Dependabot, code-scanning and secret-scanning alert lists are empty (GitHub API); `internal/config`, `keys.json` and `MIN_FROM` (`0.1.0`) are unchanged since `v1.0.2`.
+- **`v1.1.0` released** (published 7 Dec 2026, 2026-12-07T08:53:39Z): https://github.com/TheAlsaadi/SoireeHost/releases/tag/v1.1.0. Annotated tag `v1.1.0` on `9d3508b` (the merge of pull request 96); CI run 47779834198 on that commit passed. Release run 47782595842: every job passed (Authenticode signing and the dry-run manifest skipped, as designed), and the owner approved the `release` environment. `releases/latest/download/manifest.json`, signed with key `229bc25eefe83c4a`, names 1.1.0; the exe is 120793088 bytes, SHA-256 `d7737215…`. No result of the draft's file, attestation or VM checks is recorded.
+- **In-app updates** (7 Dec 2026, the owner's PC; times in UTC from SoiréeHost's audit log). S-64 held across both:
+  - 1.0.1 to 1.0.2: `supervisor.start` with version 1.0.2 at 09:01:56;
+  - 1.0.2 to 1.1.0: `update.ready` 1.1.0 at 09:05, `supervisor.stop` at 09:06:53 and `supervisor.start` with version 1.1.0 at 09:06:55, audit chain OK. The site `test-site` and the token were kept;
+  - MCP was off after the update, as designed. The owner turned it on at 09:09 (`mcp.set`, `weakening: mcp_on`).
+- **Real AI app check with Claude Desktop (S-38): Pass** (7 Dec 2026, the same PC; steps in pull request 58). SoiréeHost was added to Claude Desktop's MCP settings.
+  - **Status:** Claude read the version (1.1.0), the workers, the tunnel and the site correctly.
+  - **Quick share:** Claude's request (`approval.request` for `quickshare.start`, origin `mcp`, 09:17:32) waited under "Waiting for your approval" until the owner clicked Approve. The approved call then failed with outcome `invalid` (`approval.decide`, 09:17:55): `test-site` is turned off, and `quickShareStart` refuses with "Turn the site on before sharing it." That rule is intended. What the check is for held: nothing that exposes more happened without the owner's approval.
+  - **Token:** Claude asked for the tunnel token, and SoiréeHost refused.
+  - The other asks in pull request 58's table (Doctor, Decline, stopping a share, a firewall change, the switch off) have no recorded result from this run.
+  - Two weaknesses seen here are EN-37 (`docs/BACKLOG.md`), proposed for 1.2.
