@@ -61,9 +61,9 @@ const (
 	ReasonOK          = "ok"
 	ReasonTimeout     = "timeout"      // the check ran out of time
 	ReasonUnreadable  = "unreadable"   // the facts could not be read
-	ReasonUnavailable = "unavailable"  // the worker that answers it is down
+	ReasonUnavailable = "unavailable"  // the web server, which answers it, is down
 	ReasonNotRunning  = "not_running"  // svc.supervisor, svc.workers
-	ReasonNoAnswer    = "no_answer"    // svc.supervisor: running, pipe silent
+	ReasonNoAnswer    = "no_answer"    // svc.supervisor: running, pipe silent; upd.unfinished: no answer from the service
 	ReasonRestarts    = "restarts"     // svc.workers
 	ReasonDiffers     = "differs"      // svc.identity, fs.acl, fw.block_rules
 	ReasonMissing     = "missing"      // fs.binaries, fw.block_rules, site.health (folder)

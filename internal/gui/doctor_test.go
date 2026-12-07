@@ -150,7 +150,7 @@ func TestDoctorUnfinished(t *testing.T) {
 		{"Apps entry newer", apps("1.2.0", nil), testVersion, ipc.DoctorProblem, ipc.ReasonVersion,
 			map[string]string{"installed": "1.2.0", "running": testVersion}},
 		{"Apps entry not a version", apps("<b>1</b>", nil), testVersion, ipc.DoctorUnknown, ipc.ReasonUnreadable, nil},
-		{"supervisor silent", nil, "", ipc.DoctorUnknown, ipc.ReasonUnavailable, nil},
+		{"supervisor silent", nil, "", ipc.DoctorUnknown, ipc.ReasonNoAnswer, nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

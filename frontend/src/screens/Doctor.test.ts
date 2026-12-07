@@ -54,6 +54,17 @@ describe("Doctor catalogue", () => {
     // a run-wide reason falls back to the shared sentences
     expect(toRow({ ...base, state: "unknown", reason: "timeout" }).title).toBe("doctor.any.timeout.title");
   });
+
+  it("names the part that is down when a check could not look", () => {
+    // the panel's version comparison needs the SoiréeHost service
+    const unfinished = toRow({ id: "upd.unfinished", group: "updates", state: "unknown", reason: "no_answer" });
+    expect(unfinished.state).toBe("unknown");
+    expect(en[unfinished.title]).toBe("SoiréeHost's service did not answer");
+    expect(en[unfinished.body]).not.toContain("web server");
+    // the exposure scan needs the web server
+    const exposure = toRow({ id: "site.exposure", group: "sites", state: "unknown", reason: "unavailable" });
+    expect(en[exposure.title]).toBe("The web server is not running");
+  });
 });
 
 const evilName = '<img src=x onerror="window.__pwned=1">Blog';
@@ -183,6 +194,29 @@ describe("Doctor screen", () => {
     folds[1]?.click();
     await settle();
     expect(target.textContent).toContain("There is enough free space");
+  });
+
+  it("shows a stopped service as the cause, from this control panel", async () => {
+    const stopped: ipc.DoctorCheck[] = [
+      { id: "svc.supervisor", group: "services", state: "problem", reason: "not_running", fix: { id: "repair" } },
+      { id: "upd.unfinished", group: "updates", state: "unknown", reason: "no_answer" },
+    ];
+    setApi(
+      new Proxy({} as Api, {
+        get: (_t, prop: string) => {
+          if (prop === "doctorLocal") return async () => stopped;
+          if (prop === "doctorRun") return () => Promise.reject(new Error("no pipe"));
+          return () => new Promise<never>(() => {});
+        },
+      }),
+    );
+    cmp = mount(Doctor, { target, props: { go: () => {} } });
+    await settle();
+    expect(target.textContent).toContain(en["doctor.notAnswering"]);
+    expect(target.textContent).toContain("This check needs it, to compare the installed version with the running one.");
+    expect(target.textContent).not.toContain("web server");
+    expect(target.textContent).toContain("From this control panel");
+    expect(target.textContent).not.toContain("From the SoiréeHost service");
   });
 
   it("renders a site name with markup as characters (S-34)", async () => {
