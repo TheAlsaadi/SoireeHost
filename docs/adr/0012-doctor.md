@@ -333,7 +333,7 @@ A new check, **`upd.unfinished`** (group Updates), runs in the control panel.
 | No Settings > Apps entry | Problem "missing" | Repair |
 | The Apps entry names another version than the running supervisor's | Problem "version", with both versions | Repair |
 | Not the installed copy, or something could not be read | Could not check | none |
-| The supervisor does not answer | Could not check ("unavailable") | none |
+| The supervisor does not answer | Could not check ("no_answer") | none |
 
 Choices made at build time:
 

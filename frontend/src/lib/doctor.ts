@@ -48,12 +48,15 @@ export const REASONS: Record<string, string[]> = {
   "prot.own_traffic": ["ok", "blocking"],
   "prot.weakened": ["ok", "lan", "headers", "listing", "well_known"],
   "upd.health": ["ok", "off", "failed", "interrupted", "stale"],
-  "upd.unfinished": ["ok", "updating", "journal", "leftover", "missing", "version"],
+  "upd.unfinished": ["ok", "updating", "journal", "leftover", "missing", "version", "no_answer"],
   "audit.chain": ["ok", "broken"],
   "cfg.valid": ["ok", "invalid", "restored"],
   "sys.disk": ["ok", "low"],
   "sys.outbound": ["listed"],
 };
+
+/** The checks the control panel runs itself; the SoiréeHost service runs the rest. */
+export const PANEL_CHECKS = ["svc.supervisor", "svc.identity", "upd.unfinished"];
 
 /** Reasons any check may give when it could not look. */
 export const ANY = ["timeout", "unreadable", "unavailable", "not_checked", "bad_fix"];

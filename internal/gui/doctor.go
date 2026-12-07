@@ -150,7 +150,7 @@ func checkUnfinished(l doctorLocal, st *ipc.StatusResult, now time.Time) (_ ipc.
 	case err != nil:
 		return set(ipc.DoctorUnknown, ipc.ReasonUnreadable, false)
 	case running == "":
-		return set(ipc.DoctorUnknown, ipc.ReasonUnavailable, false)
+		return set(ipc.DoctorUnknown, ipc.ReasonNoAnswer, false)
 	}
 	c, err := version.Compare(apps, running)
 	switch {

@@ -574,6 +574,8 @@ export const en = {
   "doctor.upd.unfinished.missing.body": "Without that entry, Windows cannot uninstall it. Repair adds the entry again.",
   "doctor.upd.unfinished.version.title": "Settings > Apps shows another version",
   "doctor.upd.unfinished.version.body": "Windows lists version {installed}, but version {running} is running, so an update may not have finished. Repair sets it right.",
+  "doctor.upd.unfinished.no_answer.title": "SoiréeHost's service did not answer",
+  "doctor.upd.unfinished.no_answer.body": "This check needs it, to compare the installed version with the running one. See Services above.",
   "doctor.audit.chain.ok.title": "The change log is intact",
   "doctor.audit.chain.ok.body": "Every entry is in place and unchanged.",
   "doctor.audit.chain.broken.title": "The change log was altered",

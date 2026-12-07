@@ -221,7 +221,7 @@ func TestDoctorSupervisorStopped(t *testing.T) {
 
 	local := gui.DoctorLocalAt(t.Context(), c, layout(t).Exe())
 	wantProblem(t, local, ipc.CheckSupervisor, ipc.ReasonNotRunning, nil)
-	if r := doctorCheck(t, local, ipc.CheckUnfinished); r.State != ipc.DoctorUnknown || r.Reason != ipc.ReasonUnavailable {
+	if r := doctorCheck(t, local, ipc.CheckUnfinished); r.State != ipc.DoctorUnknown || r.Reason != ipc.ReasonNoAnswer {
 		t.Errorf("upd.unfinished with the supervisor stopped: %s/%s", r.State, r.Reason)
 	}
 }

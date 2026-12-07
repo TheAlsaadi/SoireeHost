@@ -8,7 +8,7 @@
   import { applyConfig, refreshStatus, toastDone, toastError, withConfirmation } from "../lib/state.svelte";
   import { clock, type Tone } from "../lib/status";
   import { setupOK, setupProblem } from "../lib/setup";
-  import { GROUPS, details, paramsOf, rowsOf, summarize, toRow, type Group, type Row } from "../lib/doctor";
+  import { GROUPS, PANEL_CHECKS, details, paramsOf, rowsOf, summarize, toRow, type Group, type Row } from "../lib/doctor";
   import type { Screen } from "../lib/nav";
 
   // Doctor (ADR-0012): runs when the screen opens and on "Check again",
@@ -208,7 +208,7 @@
       <details class="doctor-details">
         <summary>{t("doctor.details")}</summary>
         <p>
-          {t("doctor.detailsFrom", { source: t(r.check.id === "svc.supervisor" || r.check.id === "svc.identity" ? "doctor.source.panel" : "doctor.source.supervisor") })}:
+          {t("doctor.detailsFrom", { source: t(PANEL_CHECKS.includes(r.check.id) ? "doctor.source.panel" : "doctor.source.supervisor") })}:
           <VisibleText text={details(r)} />
         </p>
       </details>
