@@ -1,6 +1,6 @@
 module github.com/TheAlsaadi/SoireeHost
 
-go 1.27.4
+go 1.27.5
 
 // npm packages can ship Go source (for example flatted); never let ./... compile it.
 ignore ./frontend/node_modules
