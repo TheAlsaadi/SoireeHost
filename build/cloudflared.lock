@@ -1,8 +1,8 @@
 # cloudflared pinned for embedding (S-23, S-71).
-# Source: https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0
-# SHA-256 copied from the "SHA256 Checksums" section of the release notes on 2026-12-04,
+# Source: https://github.com/cloudflare/cloudflared/releases/tag/2026.12.1
+# SHA-256 copied from the "SHA256 Checksums" section of the release notes on 2026-12-17,
 # and matching the asset digest GitHub reports for the release.
 # internal/tunnel/pin.go holds the same values; TestPinMatchesLock keeps them equal.
-version=2026.12.0
+version=2026.12.1
 asset=cloudflared-windows-amd64.exe
-sha256=d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba
+sha256=a2d069c637a199e208a83fc38247ae7cccd128d90d2335ed74f31224cb83db3b
